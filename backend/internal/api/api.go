@@ -7,7 +7,7 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"strings"
+	"time"
 
 	"github.com/dsdabm-bandung/buku-tamu/backend/internal/auth"
 	"github.com/dsdabm-bandung/buku-tamu/backend/internal/dukcapil"
@@ -20,6 +20,11 @@ type Server struct {
 	Dukcapil   dukcapil.Client
 	StorageDir string
 	CORSOrigin string
+	// TrustedProxies: alamat reverse proxy yang boleh mengisi X-Forwarded-For.
+	TrustedProxies []*net.IPNet
+
+	loginIP   *loginLimiter
+	loginUser *loginLimiter
 }
 
 const (
@@ -28,6 +33,12 @@ const (
 )
 
 func (s *Server) Routes() http.Handler {
+	s.loginIP = newLoginLimiter(20, 15*time.Minute)
+	s.loginUser = newLoginLimiter(5, 15*time.Minute)
+	if s.Auth.Check == nil {
+		s.Auth.Check = s.cekSesi
+	}
+
 	mux := http.NewServeMux()
 	staf := s.Auth.Require(Admin, Resepsionis)
 	admin := s.Auth.Require(Admin)
@@ -37,6 +48,7 @@ func (s *Server) Routes() http.Handler {
 	})
 	mux.HandleFunc("POST /api/auth/login", s.login)
 
+	mux.Handle("POST /api/auth/logout", staf(http.HandlerFunc(s.logout)))
 	mux.Handle("GET /api/me", staf(http.HandlerFunc(s.me)))
 	mux.Handle("GET /api/nik/{nik}", staf(http.HandlerFunc(s.cekNIK)))
 	mux.Handle("GET /api/bidang", staf(http.HandlerFunc(s.listBidang)))
@@ -89,17 +101,6 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 func internalErr(w http.ResponseWriter, err error) {
 	log.Printf("internal error: %v", err)
 	writeErr(w, 500, "terjadi kesalahan pada server")
-}
-
-func clientIP(r *http.Request) string {
-	if xf := r.Header.Get("X-Forwarded-For"); xf != "" {
-		return strings.TrimSpace(strings.Split(xf, ",")[0])
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
 }
 
 func claims(r *http.Request) *auth.Claims {

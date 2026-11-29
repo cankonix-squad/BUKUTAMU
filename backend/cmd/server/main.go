@@ -57,8 +57,12 @@ func main() {
 		log.Fatal(err)
 	}
 
+	proxies, err := api.ParseTrustedProxies(cfg.TrustedProxies)
+	if err != nil {
+		log.Fatal(err)
+	}
 	srv := &api.Server{Store: st, Auth: auth.NewManager(cfg.JWTSecret), Dukcapil: dc,
-		StorageDir: cfg.StorageDir, CORSOrigin: cfg.CORSOrigin}
+		StorageDir: cfg.StorageDir, CORSOrigin: cfg.CORSOrigin, TrustedProxies: proxies}
 	httpSrv := &http.Server{Addr: cfg.Addr, Handler: srv.Routes(), ReadHeaderTimeout: 10 * time.Second}
 
 	if cfg.RetentionDays > 0 {

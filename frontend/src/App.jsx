@@ -1,5 +1,5 @@
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
-import { session } from './api'
+import { api, session } from './api'
 import Login from './pages/Login'
 import FormTamu from './pages/FormTamu'
 import DaftarKunjungan from './pages/DaftarKunjungan'
@@ -36,7 +36,7 @@ function Layout({ children }) {
             <span className="avatar" aria-hidden="true">{(s?.nama || '?').trim().charAt(0).toUpperCase()}</span>
             <span className="usr-txt"><b>{s?.nama}</b><small>{s?.peran === 'admin' ? 'Admin' : 'Resepsionis'}</small></span>
           </div>
-          <button className="logout" onClick={() => { session.clear(); nav('/login') }} title="Keluar">
+          <button className="logout" onClick={async () => { await api.logout(); session.clear(); nav('/login') }} title="Keluar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg>
             <span>Keluar</span>
           </button>

@@ -38,6 +38,7 @@ type Pengguna struct {
 	Nama         string
 	PasswordHash string
 	Peran        string
+	TokenVersi   int
 }
 
 // Tamu = data KTP + kontak. NIK berisi nilai asli (hanya di memori).
@@ -89,12 +90,28 @@ var ErrNotFound = errors.New("data tidak ditemukan")
 
 func (s *Store) PenggunaByUsername(ctx context.Context, username string) (*Pengguna, error) {
 	p := &Pengguna{}
-	err := s.DB.QueryRow(ctx, `SELECT id, username, nama, password_hash, peran FROM pengguna WHERE username=$1 AND aktif`, username).
-		Scan(&p.ID, &p.Username, &p.Nama, &p.PasswordHash, &p.Peran)
+	err := s.DB.QueryRow(ctx, `SELECT id, username, nama, password_hash, peran, token_versi FROM pengguna WHERE username=$1 AND aktif`, username).
+		Scan(&p.ID, &p.Username, &p.Nama, &p.PasswordHash, &p.Peran, &p.TokenVersi)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return p, err
+}
+
+// SesiPengguna mengembalikan peran dan versi token pengguna aktif.
+// ErrNotFound berarti pengguna tidak ada atau sudah dinonaktifkan.
+func (s *Store) SesiPengguna(ctx context.Context, id int) (peran string, tokenVersi int, err error) {
+	err = s.DB.QueryRow(ctx, `SELECT peran, token_versi FROM pengguna WHERE id=$1 AND aktif`, id).Scan(&peran, &tokenVersi)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrNotFound
+	}
+	return
+}
+
+// CabutSesi membuat semua token pengguna yang sudah terbit tidak berlaku lagi.
+func (s *Store) CabutSesi(ctx context.Context, id int) error {
+	_, err := s.DB.Exec(ctx, `UPDATE pengguna SET token_versi = token_versi + 1 WHERE id=$1`, id)
+	return err
 }
 
 func (s *Store) CountPengguna(ctx context.Context) (int, error) {

@@ -15,12 +15,21 @@ type Claims struct {
 	UserID int    `json:"uid"`
 	Nama   string `json:"nama"`
 	Peran  string `json:"peran"`
+	Versi  int    `json:"tv"` // harus sama dengan pengguna.token_versi
 	jwt.RegisteredClaims
 }
 
 type ctxKey struct{}
 
-type Manager struct{ secret []byte }
+// SessionCheck memeriksa ke database bahwa pengguna masih aktif dan token belum dicabut.
+// Mengembalikan peran terkini pengguna.
+type SessionCheck func(ctx context.Context, uid, versi int) (peran string, err error)
+
+type Manager struct {
+	secret []byte
+	// Check, bila diisi, dipanggil pada setiap request terautentikasi.
+	Check SessionCheck
+}
 
 func NewManager(secret []byte) *Manager { return &Manager{secret: secret} }
 
@@ -33,8 +42,8 @@ func CheckPassword(hash, pw string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(pw)) == nil
 }
 
-func (m *Manager) Issue(uid int, nama, peran string) (string, error) {
-	c := Claims{UserID: uid, Nama: nama, Peran: peran, RegisteredClaims: jwt.RegisteredClaims{
+func (m *Manager) Issue(uid int, nama, peran string, versi int) (string, error) {
+	c := Claims{UserID: uid, Nama: nama, Peran: peran, Versi: versi, RegisteredClaims: jwt.RegisteredClaims{
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(10 * time.Hour)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 	}}
@@ -65,6 +74,14 @@ func (m *Manager) Require(roles ...string) func(http.Handler) http.Handler {
 			if err != nil {
 				http.Error(w, `{"error":"tidak terautentikasi"}`, http.StatusUnauthorized)
 				return
+			}
+			if m.Check != nil {
+				peran, err := m.Check(r.Context(), c.UserID, c.Versi)
+				if err != nil {
+					http.Error(w, `{"error":"tidak terautentikasi"}`, http.StatusUnauthorized)
+					return
+				}
+				c.Peran = peran // peran yang diubah admin langsung berlaku
 			}
 			if len(roles) > 0 && !contains(roles, c.Peran) {
 				http.Error(w, `{"error":"akses ditolak"}`, http.StatusForbidden)

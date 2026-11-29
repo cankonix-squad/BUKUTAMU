@@ -29,19 +29,54 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "format permintaan tidak valid")
 		return
 	}
+	ip := s.clientIP(r)
+	userKey := strings.ToLower(strings.TrimSpace(in.Username))
+	if sisa := max(s.loginIP.Blocked(ip), s.loginUser.Blocked(userKey)); sisa > 0 {
+		menit := int(sisa.Minutes()) + 1
+		w.Header().Set("Retry-After", strconv.Itoa(int(sisa.Seconds())+1))
+		s.Store.Audit(r.Context(), 0, "login_diblokir", "pengguna", in.Username, "", ip)
+		writeErr(w, 429, fmt.Sprintf("terlalu banyak percobaan login gagal, coba lagi dalam %d menit", menit))
+		return
+	}
 	p, err := s.Store.PenggunaByUsername(r.Context(), in.Username)
 	if err != nil || !auth.CheckPassword(p.PasswordHash, in.Password) {
-		s.Store.Audit(r.Context(), 0, "login_gagal", "pengguna", in.Username, "", clientIP(r))
+		s.loginIP.Fail(ip)
+		s.loginUser.Fail(userKey)
+		s.Store.Audit(r.Context(), 0, "login_gagal", "pengguna", in.Username, "", ip)
 		writeErr(w, 401, "username atau password salah")
 		return
 	}
-	tok, err := s.Auth.Issue(p.ID, p.Nama, p.Peran)
+	s.loginUser.Reset(userKey)
+	tok, err := s.Auth.Issue(p.ID, p.Nama, p.Peran, p.TokenVersi)
 	if err != nil {
 		internalErr(w, err)
 		return
 	}
-	s.Store.Audit(r.Context(), p.ID, "login", "pengguna", p.Username, "", clientIP(r))
+	s.Store.Audit(r.Context(), p.ID, "login", "pengguna", p.Username, "", ip)
 	writeJSON(w, 200, map[string]any{"token": tok, "nama": p.Nama, "peran": p.Peran})
+}
+
+// logout mencabut semua token milik pengguna (semua perangkat ikut keluar).
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	c := claims(r)
+	if err := s.Store.CabutSesi(r.Context(), c.UserID); err != nil {
+		internalErr(w, err)
+		return
+	}
+	s.Store.Audit(r.Context(), c.UserID, "logout", "pengguna", "", "", s.clientIP(r))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// cekSesi dipakai middleware auth: pengguna harus masih aktif dan versi token cocok.
+func (s *Server) cekSesi(ctx context.Context, uid, versi int) (string, error) {
+	peran, tv, err := s.Store.SesiPengguna(ctx, uid)
+	if err != nil {
+		return "", err
+	}
+	if tv != versi {
+		return "", errors.New("token sudah dicabut")
+	}
+	return peran, nil
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
@@ -73,7 +108,7 @@ func (s *Server) createPengguna(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, "username sudah dipakai")
 		return
 	}
-	s.Store.Audit(r.Context(), claims(r).UserID, "tambah_pengguna", "pengguna", in.Username, in.Peran, clientIP(r))
+	s.Store.Audit(r.Context(), claims(r).UserID, "tambah_pengguna", "pengguna", in.Username, in.Peran, s.clientIP(r))
 	writeJSON(w, 201, map[string]bool{"ok": true})
 }
 
@@ -91,7 +126,7 @@ func (s *Server) cekNIK(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	p, err := s.Dukcapil.CekNIK(ctx, nik)
-	s.Store.Audit(r.Context(), c.UserID, "cek_nik", "tamu", secure.MaskNIK(nik), errString(err), clientIP(r))
+	s.Store.Audit(r.Context(), c.UserID, "cek_nik", "tamu", secure.MaskNIK(nik), errString(err), s.clientIP(r))
 
 	var noHP string
 	if lama, e := s.Store.TamuByNIK(r.Context(), nik); e == nil {
@@ -244,7 +279,7 @@ func (s *Server) createKunjungan(w http.ResponseWriter, r *http.Request) {
 		internalErr(w, err)
 		return
 	}
-	s.Store.Audit(r.Context(), c.UserID, "catat_kunjungan", "kunjungan", fmt.Sprint(id), secure.MaskNIK(t.NIK), clientIP(r))
+	s.Store.Audit(r.Context(), c.UserID, "catat_kunjungan", "kunjungan", fmt.Sprint(id), secure.MaskNIK(t.NIK), s.clientIP(r))
 	writeJSON(w, 201, map[string]any{"id": id, "terverifikasi": t.Terverifikasi})
 }
 
@@ -335,7 +370,7 @@ func (s *Server) checkout(w http.ResponseWriter, r *http.Request) {
 		internalErr(w, err)
 		return
 	}
-	s.Store.Audit(r.Context(), claims(r).UserID, "checkout", "kunjungan", fmt.Sprint(id), "", clientIP(r))
+	s.Store.Audit(r.Context(), claims(r).UserID, "checkout", "kunjungan", fmt.Sprint(id), "", s.clientIP(r))
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
@@ -355,7 +390,7 @@ func (s *Server) foto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	full := filepath.Join(s.StorageDir, filepath.Clean("/"+rel))
-	s.Store.Audit(r.Context(), claims(r).UserID, "lihat_foto", "kunjungan", fmt.Sprint(id), "", clientIP(r))
+	s.Store.Audit(r.Context(), claims(r).UserID, "lihat_foto", "kunjungan", fmt.Sprint(id), "", s.clientIP(r))
 	w.Header().Set("Cache-Control", "private, no-store")
 	http.ServeFile(w, r, full)
 }

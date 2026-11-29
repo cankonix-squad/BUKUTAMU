@@ -16,6 +16,8 @@ type Config struct {
 	StorageDir    string // folder penyimpanan foto
 	RetentionDays int    // masa retensi data kunjungan (0 = tidak dihapus otomatis)
 	CORSOrigin    string
+	// TrustedProxies: IP/CIDR reverse proxy yang boleh mengisi X-Forwarded-For (pisahkan dengan koma).
+	TrustedProxies string
 
 	DukcapilMode     string // "mock" | "http"
 	DukcapilURL      string
@@ -41,6 +43,7 @@ func Load() (*Config, error) {
 		JWTSecret:        []byte(os.Getenv("JWT_SECRET")),
 		StorageDir:       env("STORAGE_DIR", "./data/foto"),
 		CORSOrigin:       env("CORS_ORIGIN", "http://localhost:5173"),
+		TrustedProxies:   env("TRUSTED_PROXIES", "127.0.0.1,::1"),
 		DukcapilMode:     env("DUKCAPIL_MODE", "mock"),
 		DukcapilURL:      os.Getenv("DUKCAPIL_URL"),
 		DukcapilUser:     os.Getenv("DUKCAPIL_USER"),

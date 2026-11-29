@@ -79,6 +79,7 @@ frontend/
 | Metode | Path | Peran |
 |---|---|---|
 | POST | /api/auth/login | publik |
+| POST | /api/auth/logout | admin, resepsionis |
 | GET | /api/nik/{nik} | admin, resepsionis |
 | GET | /api/bidang, /api/pegawai?bidang_id= | admin, resepsionis |
 | POST | /api/bidang, /api/pegawai, /api/pengguna | admin |
@@ -134,6 +135,9 @@ memakai SDK dari vendor reader.
 - NIK ditampilkan tersamar (`3273********0001`) di daftar kunjungan.
 - Persetujuan tamu wajib dicentang sebelum data disimpan.
 - Akses hanya untuk pengguna login, dibatasi per peran; setiap cek NIK, pencatatan, lihat foto, dan login dicatat di `audit_log`.
+- Login dibatasi: 5 kali gagal per username atau 20 kali per IP dalam 15 menit akan diblokir sementara (HTTP 429).
+- Logout mencabut token di server (semua perangkat pengguna ikut keluar). Pengguna yang dinonaktifkan langsung kehilangan akses.
+- IP di log audit diambil dari `X-Forwarded-For` hanya bila request datang dari proxy di `TRUSTED_PROXIES`.
 - Foto disimpan di server sendiri (volume `foto`), tidak di layanan cloud publik.
 - Data kunjungan dan foto dihapus otomatis setelah `RETENTION_DAYS` hari.
 - Simpan cadangan `NIK_ENC_KEY` dan `NIK_HASH_KEY` di tempat aman; jika hilang, data NIK tidak bisa dipulihkan.

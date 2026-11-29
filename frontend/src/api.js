@@ -38,6 +38,7 @@ async function must(p) {
 
 export const api = {
   login: (username, password) => must(json('POST', '/api/auth/login', { username, password })),
+  logout: () => json('POST', '/api/auth/logout').catch(() => {}),
   cekNIK: (nik) => request(`/api/nik/${nik}`),
   bidang: () => must(request('/api/bidang')),
   pegawai: (bidangId) => must(request(`/api/pegawai?bidang_id=${bidangId || 0}`)),

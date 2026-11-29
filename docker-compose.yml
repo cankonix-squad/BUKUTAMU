@@ -21,6 +21,8 @@ services:
     environment:
       DATABASE_URL: postgres://bukutamu:${DB_PASSWORD:-bukutamu}@db:5432/bukutamu?sslmode=disable
       CORS_ORIGIN: ""
+      # backend hanya bisa dijangkau lewat nginx (jaringan internal docker)
+      TRUSTED_PROXIES: 172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
     volumes:
       - foto:/data/foto
     depends_on:
