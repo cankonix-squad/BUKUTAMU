@@ -53,7 +53,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Store.Audit(r.Context(), p.ID, "login", "pengguna", p.Username, "", ip)
-	writeJSON(w, 200, map[string]any{"token": tok, "nama": p.Nama, "peran": p.Peran})
+	writeJSON(w, 200, map[string]any{"token": tok, "username": p.Username, "nama": p.Nama, "peran": p.Peran})
 }
 
 // logout mencabut semua token milik pengguna (semua perangkat ikut keluar).
@@ -173,16 +173,22 @@ func (s *Server) createBidang(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, err := s.Store.CreateBidang(r.Context(), strings.TrimSpace(in.Nama))
+	if store.IsUniqueViolation(err) {
+		writeErr(w, 409, "nama bidang sudah dipakai")
+		return
+	}
 	if err != nil {
 		internalErr(w, err)
 		return
 	}
+	s.Store.Audit(r.Context(), claims(r).UserID, "tambah_bidang", "bidang", strconv.Itoa(id), in.Nama, s.clientIP(r))
 	writeJSON(w, 201, map[string]int{"id": id})
 }
 
 func (s *Server) listPegawai(w http.ResponseWriter, r *http.Request) {
 	bid, _ := strconv.Atoi(r.URL.Query().Get("bidang_id"))
-	ps, err := s.Store.ListPegawai(r.Context(), bid)
+	semua := r.URL.Query().Get("semua") == "1" && claims(r).Peran == Admin
+	ps, err := s.Store.ListPegawai(r.Context(), bid, semua)
 	if err != nil {
 		internalErr(w, err)
 		return
@@ -196,11 +202,14 @@ func (s *Server) createPegawai(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "bidang_id dan nama wajib diisi")
 		return
 	}
+	p.Nama = strings.TrimSpace(p.Nama)
+	p.NIP, p.Jabatan, p.NoHP = trimPtr(p.NIP), trimPtr(p.Jabatan), trimPtr(p.NoHP)
 	id, err := s.Store.CreatePegawai(r.Context(), p)
 	if err != nil {
-		internalErr(w, err)
+		writeErr(w, 400, "data pegawai tidak valid (periksa bidang)")
 		return
 	}
+	s.Store.Audit(r.Context(), claims(r).UserID, "tambah_pegawai", "pegawai", strconv.Itoa(id), p.Nama, s.clientIP(r))
 	writeJSON(w, 201, map[string]int{"id": id})
 }
 
@@ -328,20 +337,7 @@ func (s *Server) simpanFoto(f io.Reader, ctype string) (string, error) {
 
 func (s *Server) listKunjungan(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	loc := time.Local
-	today := time.Now().In(loc)
-	dari := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)
-	sampai := dari.AddDate(0, 0, 1)
-	if v := q.Get("dari"); v != "" {
-		if d, err := time.ParseInLocation("2006-01-02", v, loc); err == nil {
-			dari = d
-		}
-	}
-	if v := q.Get("sampai"); v != "" {
-		if d, err := time.ParseInLocation("2006-01-02", v, loc); err == nil {
-			sampai = d.AddDate(0, 0, 1)
-		}
-	}
+	dari, sampai := rentangTanggal(q)
 	bid, _ := strconv.Atoi(q.Get("bidang_id"))
 	ks, err := s.Store.ListKunjungan(r.Context(), store.FilterKunjungan{
 		Dari: dari, Sampai: sampai, BidangID: bid, HanyaAktif: q.Get("aktif") == "1",

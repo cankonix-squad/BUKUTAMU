@@ -29,6 +29,7 @@ type Pegawai struct {
 	NIP      *string `json:"nip"`
 	Nama     string  `json:"nama"`
 	Jabatan  *string `json:"jabatan"`
+	NoHP     *string `json:"no_hp,omitempty"` // hanya diisi untuk tampilan admin
 	Aktif    bool    `json:"aktif"`
 }
 
@@ -144,22 +145,24 @@ func (s *Store) CreateBidang(ctx context.Context, nama string) (int, error) {
 	return id, err
 }
 
-func (s *Store) ListPegawai(ctx context.Context, bidangID int) ([]Pegawai, error) {
-	rows, err := s.DB.Query(ctx, `SELECT id, bidang_id, nip, nama, jabatan, aktif FROM pegawai
-		WHERE aktif AND ($1 = 0 OR bidang_id = $1) ORDER BY nama`, bidangID)
+// ListPegawai mengembalikan pegawai aktif. semua=true (khusus admin) juga
+// menyertakan pegawai nonaktif dan nomor HP.
+func (s *Store) ListPegawai(ctx context.Context, bidangID int, semua bool) ([]Pegawai, error) {
+	rows, err := s.DB.Query(ctx, `SELECT id, bidang_id, nip, nama, jabatan, CASE WHEN $2 THEN no_hp END, aktif FROM pegawai
+		WHERE ($2 OR aktif) AND ($1 = 0 OR bidang_id = $1) ORDER BY nama`, bidangID, semua)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Pegawai, error) {
 		var p Pegawai
-		return p, r.Scan(&p.ID, &p.BidangID, &p.NIP, &p.Nama, &p.Jabatan, &p.Aktif)
+		return p, r.Scan(&p.ID, &p.BidangID, &p.NIP, &p.Nama, &p.Jabatan, &p.NoHP, &p.Aktif)
 	})
 }
 
 func (s *Store) CreatePegawai(ctx context.Context, p Pegawai) (int, error) {
 	var id int
-	err := s.DB.QueryRow(ctx, `INSERT INTO pegawai (bidang_id, nip, nama, jabatan) VALUES ($1,$2,$3,$4) RETURNING id`,
-		p.BidangID, p.NIP, p.Nama, p.Jabatan).Scan(&id)
+	err := s.DB.QueryRow(ctx, `INSERT INTO pegawai (bidang_id, nip, nama, jabatan, no_hp) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+		p.BidangID, p.NIP, p.Nama, p.Jabatan, p.NoHP).Scan(&id)
 	return id, err
 }
 

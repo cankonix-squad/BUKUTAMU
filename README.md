@@ -70,7 +70,7 @@ backend/
   internal/secure/       enkripsi NIK (AES-256-GCM), blind index (HMAC), penyamaran
   internal/store/        query database
 frontend/
-  src/pages/             Login, FormTamu, DaftarKunjungan
+  src/pages/             Login, FormTamu, DaftarKunjungan, Admin
   src/components/        Kamera (webcam)
 ```
 
@@ -83,6 +83,10 @@ frontend/
 | GET | /api/nik/{nik} | admin, resepsionis |
 | GET | /api/bidang, /api/pegawai?bidang_id= | admin, resepsionis |
 | POST | /api/bidang, /api/pegawai, /api/pengguna | admin |
+| PUT | /api/bidang/{id}, /api/pegawai/{id}, /api/pengguna/{id} | admin |
+| GET | /api/pengguna, /api/bidang?semua=1, /api/pegawai?semua=1 | admin |
+| POST | /api/pengguna/{id}/password | admin |
+| GET | /api/audit?dari=&sampai=&aksi=&pengguna_id=&limit=&offset=, /api/audit/aksi | admin |
 | GET | /api/kunjungan?dari=&sampai=&bidang_id=&aktif=1 | admin, resepsionis |
 | POST | /api/kunjungan (multipart: `data` JSON + `foto`) | admin, resepsionis |
 | POST | /api/kunjungan/{id}/keluar | admin, resepsionis |
@@ -144,7 +148,6 @@ memakai SDK dari vendor reader.
 
 ## Rencana berikutnya
 
-- Halaman admin untuk kelola bidang, pegawai, dan pengguna (API sudah ada)
 - Notifikasi ke pegawai yang dituju (WhatsApp/email)
 - Laporan/rekap kunjungan dan ekspor Excel
 - Implementasi reader e-KTP resmi (`pcscReader`) setelah SAM tersedia

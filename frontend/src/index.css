@@ -336,3 +336,18 @@ main:has(.dk) { max-width: 1320px; }
 .scan-up { background: #fff; color: var(--primary); border: 1px solid var(--primary); } .scan-up:hover { background: #eef3f8; }
 .scan-hasil input.nik { width: 100%; } .scan-x { border: none; }
 .alert.info { background: #e8f1fb; color: var(--primary); }
+
+/* ---------- Halaman Admin ---------- */
+.adm-tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 16px; background: #e8eef6; border-radius: 12px; width: fit-content; max-width: 100%; overflow-x: auto; }
+.adm-tabs button { background: none; border: none; color: var(--primary-dark); padding: 8px 16px; border-radius: 9px; font-weight: 600; white-space: nowrap; }
+.adm-tabs button:hover:not(:disabled) { background: rgba(255,255,255,.6); }
+.adm-tabs button.on { background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.08); color: var(--primary); }
+.adm-bar { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 18px 20px; border-bottom: 1px solid var(--border); background: #fafcfe; }
+.adm-bar .f { min-width: 220px; }
+.adm .dk-filters { grid-template-columns: repeat(4, minmax(140px, 1fr)); }
+.adm-dialog { width: min(92vw, 480px); max-height: 90vh; overflow-y: auto; cursor: default; margin: 0; }
+.adm-form { display: flex; flex-direction: column; gap: 14px; }
+.adm-form .f input, .adm-form .f select { width: 100%; box-sizing: border-box; }
+.adm-form p.muted { margin: 0; }
+.adm-pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 720px) { .adm .dk-filters { grid-template-columns: 1fr 1fr; } }
