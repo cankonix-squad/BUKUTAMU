@@ -30,6 +30,8 @@ docker load -i "$RELEASE/images.tar.gz"
 if [[ -n "$previous" ]]; then
   mkdir -p "$BASE/backups"
   compose exec -T db pg_dump -U bukutamu -d bukutamu -Fc > "$BASE/backups/$(date -u +%Y%m%dT%H%M%SZ)-$previous.dump"
+  # Simpan hanya 10 dump pra-deploy terbaru (backup harian ada di backups/harian, lihat scripts/backup.sh).
+  ls -1t "$BASE"/backups/*.dump 2>/dev/null | tail -n +11 | xargs -r rm -f --
 fi
 compose up -d --wait --wait-timeout 180
 curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors https://bukutamu.cankonix.com/api/health

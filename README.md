@@ -5,7 +5,11 @@ Aplikasi buku tamu berbasis web untuk Dinas Sumber Daya Air dan Bina Marga Kota 
 - **Backend**: Go (net/http), PostgreSQL (pgx)
 - **Frontend**: React + Vite
 - **Fitur**: cek NIK ke Dukcapil (adapter, saat ini mode mock), pencatatan seluruh elemen data KTP,
-  tujuan kunjungan (bidang dan pegawai), foto tamu dari webcam, check-out, daftar kunjungan, log audit.
+  tujuan kunjungan (bidang dan pegawai), foto tamu dari webcam, check-out, daftar kunjungan, log audit,
+  identitas Dinas (nama dan logo) yang bisa diatur admin, dan tampilan yang dioptimalkan untuk kiosk layar sentuh.
+
+Dokumen serah terima ada di `docs/`: [panduan pengguna](docs/panduan-pengguna.md),
+[panduan instalasi dan backup](docs/panduan-instalasi-backup.md), dan [skenario UAT](docs/skenario-uat.md).
 
 ## Alur tamu
 
@@ -71,7 +75,13 @@ backend/
   internal/store/        query database
 frontend/
   src/pages/             Login, FormTamu, DaftarKunjungan, Admin
-  src/components/        Kamera (webcam)
+  src/components/        Kamera (webcam), ScanKTP (OCR)
+  scripts/salin-ocr.mjs  menyalin aset OCR ke public/ocr saat dev/build
+scripts/
+  backup.sh, restore.sh  backup harian database + foto, dan pemulihannya
+  build-ktp-agent.sh     build ktp-agent.exe untuk kiosk Windows
+  windows/               pemasang ktp-agent di kiosk
+docs/                    panduan pengguna, instalasi/backup, skenario UAT
 ```
 
 ## API ringkas
@@ -85,6 +95,9 @@ frontend/
 | POST | /api/bidang, /api/pegawai, /api/pengguna | admin |
 | PUT | /api/bidang/{id}, /api/pegawai/{id}, /api/pengguna/{id} | admin |
 | GET | /api/pengguna, /api/bidang?semua=1, /api/pegawai?semua=1 | admin |
+| GET | /api/identitas, /api/identitas/logo | publik |
+| PUT | /api/identitas (JSON), /api/identitas/logo (multipart `logo`) | admin |
+| DELETE | /api/identitas/logo | admin |
 | POST | /api/pengguna/{id}/password | admin |
 | GET | /api/audit?dari=&sampai=&aksi=&pengguna_id=&limit=&offset=, /api/audit/aksi | admin |
 | GET | /api/kunjungan?dari=&sampai=&bidang_id=&aktif=1 | admin, resepsionis |
@@ -110,9 +123,9 @@ Selain mengetik NIK, petugas bisa membaca identitas langsung dari KTP. NIK hasil
 kolom lain hasil bacaan hanya dipakai bila NIK tidak ditemukan.
 
 **Foto KTP (OCR).** Tombol *Foto KTP* memotret KTP dengan webcam atau menerima unggahan foto, lalu membacanya
-dengan tesseract.js di browser. Foto KTP tidak dikirim ke server. Data bahasa OCR (`ind`) diunduh dari CDN saat
-pertama dipakai, jadi komputer resepsionis butuh internet untuk penggunaan pertama. Petugas wajib mencocokkan NIK
-hasil bacaan dengan KTP asli.
+dengan tesseract.js di browser. Foto KTP tidak dikirim ke server. Worker, WASM, dan data bahasa `ind` disajikan
+dari aplikasi sendiri (`/ocr/`, disalin dari `node_modules` saat `npm run dev`/`build`), sehingga kiosk tidak butuh
+internet publik. Petugas wajib mencocokkan NIK hasil bacaan dengan KTP asli.
 
 **Tap KTP (card reader).** Browser tidak bisa membaca chip e-KTP, jadi tombol *Tap KTP* memanggil program
 `ktp-agent` yang berjalan di komputer resepsionis dan hanya mendengarkan di `127.0.0.1:7788`.
@@ -124,14 +137,21 @@ go run ./cmd/ktp-agent        # mode mock: setiap tap mengembalikan data fiktif 
 
 | Variabel | Bawaan | Keterangan |
 |---|---|---|
-| `KTP_AGENT_MODE` | `mock` | `mock` atau `pcsc` (reader resmi) |
+| `KTP_AGENT_MODE` | `mock` | `mock` atau `pcsc` (reader PC/SC, mis. ACR1281U-C8) |
+| `KTP_AGENT_READER` | `PICC` | Potongan nama reader yang dipakai pada mode `pcsc` |
+| `KTP_AGENT_LOG` | – | File log (dipakai saat berjalan tanpa jendela di Windows) |
 | `KTP_AGENT_ADDR` | `127.0.0.1:7788` | Harus alamat loopback |
 | `KTP_AGENT_ORIGIN` | `http://localhost:5173,http://localhost:8000` | Origin aplikasi yang diizinkan; isi domain produksi |
 | `VITE_KTP_AGENT_URL` (frontend) | `http://127.0.0.1:7788` | Alamat agen |
 
-Membaca chip e-KTP sungguhan membutuhkan card reader e-KTP bersertifikat dan **SAM** dari Ditjen Dukcapil
-(ajukan bersama PKS). Setelah tersedia, implementasikan `pcscReader` di `backend/cmd/ktp-agent/main.go`
-memakai SDK dari vendor reader.
+Variabel juga bisa ditulis di `ktp-agent.env` di folder program. Endpoint agen: `GET /status`,
+`POST /baca` (data KTP), dan `POST /uid` (UID kartu KTP-el/RFID).
+
+Mode `pcsc` (build Windows/macOS) sudah bisa mendeteksi reader, menunggu kartu, dan membaca UID kartu.
+Membaca data chip e-KTP membutuhkan **SAM** dari Ditjen Dukcapil (ajukan bersama PKS). Selama SAM belum ada,
+tombol Tap KTP nonaktif dan status menampilkan "Card reader terhubung; data chip KTP-el menunggu SAM Dukcapil".
+Setelah SAM tersedia, implementasikan `bacaDemografi` di `backend/cmd/ktp-agent/pcsc.go` memakai SDK vendor.
+Build untuk kiosk: `scripts/build-ktp-agent.sh`. Cara pasang ada di [panduan instalasi](docs/panduan-instalasi-backup.md#c2-agen-card-reader-ktp-agent).
 
 ## Pelindungan data pribadi (UU No. 27/2022)
 
@@ -150,7 +170,7 @@ memakai SDK dari vendor reader.
 
 - Notifikasi ke pegawai yang dituju (WhatsApp/email)
 - Laporan/rekap kunjungan dan ekspor Excel
-- Implementasi reader e-KTP resmi (`pcscReader`) setelah SAM tersedia
+- Pembacaan data chip e-KTP (`bacaDemografi`) setelah SAM tersedia
 
 ## CI/CD produksi
 
@@ -170,7 +190,8 @@ Dukcapil masih menggunakan **mock**, mengikuti konfigurasi awal aplikasi; integr
 
 Database dan foto memakai volume tetap `bukutamu_pgdata` dan `bukutamu_foto`.
 Jangan menjalankan `docker compose down -v`. Cadangkan `shared/.env`, database, dan volume foto ke lokasi terpisah.
-Dump sebelum deploy ada di `backups/`; belum ada rotasi atau salinan offsite otomatis, sehingga penggunaan disk perlu dipantau.
+Dump sebelum deploy ada di `backups/` (10 terbaru disimpan). Backup harian database dan foto, beserta salinan
+offsite, memakai `scripts/backup.sh` lewat cron (lihat [panduan backup](docs/panduan-instalasi-backup.md#b-backup-dan-pemulihan)).
 
 Jika update gagal, script mencoba mengembalikan image aplikasi sebelumnya. Database tidak di-rollback otomatis;
 migrasi wajib kompatibel dengan versi aplikasi sebelumnya. Pemulihan dump memerlukan tindakan operator.
