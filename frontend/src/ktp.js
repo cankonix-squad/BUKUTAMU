@@ -30,7 +30,13 @@ let workerP = null
 async function worker(onProgress) {
   if (!workerP) {
     workerP = import('tesseract.js').then(({ createWorker }) =>
-      createWorker('ind', 1, { logger: (m) => m.status === 'recognizing text' && onProgress?.(m.progress) }))
+      createWorker('ind', 1, {
+        // Semua aset OCR disajikan dari server aplikasi sendiri (public/ocr), bukan CDN.
+        workerPath: new URL('/ocr/worker.min.js', location.href).href,
+        corePath: new URL('/ocr/', location.href).href,
+        langPath: new URL('/ocr', location.href).href,
+        logger: (m) => m.status === 'recognizing text' && onProgress?.(m.progress),
+      }))
   }
   return workerP
 }
