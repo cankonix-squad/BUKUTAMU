@@ -3,6 +3,7 @@ import { api } from '../api'
 import Kamera from '../components/Kamera'
 import ScanKTP from '../components/ScanKTP'
 import { agenKTP } from '../ktp'
+import { useIdentitas } from '../identitas'
 
 const kosong = {
   nik: '', nama: '', tempat_lahir: '', tanggal_lahir: '', jenis_kelamin: '', golongan_darah: '',
@@ -46,6 +47,7 @@ const I = {
 const Ico = ({ d, size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>
 
 export default function FormTamu() {
+  const idt = useIdentitas()
   const [tamu, setTamu] = useState(kosong)
   const [status, setStatus] = useState(null) // {tipe, pesan}
   const [terverifikasi, setTerverifikasi] = useState(false)
@@ -202,7 +204,8 @@ export default function FormTamu() {
               <button type="button" className="secondary btn-ic" onClick={tapKTP} disabled={tapping || mengecek || !agen?.siap}
                 title={agen?.siap ? 'Baca chip e-KTP dengan card reader' : agen?.pesan}><Ico size={18} d={I.tap} />{tapping ? 'Menunggu KTP…' : 'Tap KTP'}</button>
               <button type="button" className="secondary btn-ic" onClick={() => setScan(true)} disabled={mengecek}><Ico size={18} d={I.cam} />Foto KTP</button>
-              {agen && <small className={`agen ${agen.siap ? 'on' : ''}`}>{agen.siap ? `Card reader siap${agen.mode === 'mock' ? ' (mode uji)' : ''}` : agen.pesan}</small>}
+              {agen && <small className={`agen ${agen.siap ? 'on' : ''}`}>{agen.siap ? `Card reader siap${agen.mode === 'mock' ? ' (mode uji)' : ''}`
+                : agen.terhubung ? `Card reader terhubung; ${agen.pesan || 'data chip belum bisa dibaca'}` : agen.pesan}</small>}
             </div>
           </section>
 
@@ -250,7 +253,7 @@ export default function FormTamu() {
               <input type="checkbox" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} required />
               <span>
                 Saya menyetujui pengumpulan dan pemrosesan data pribadi saya (NIK, data KTP, dan foto) oleh
-                Dinas Sumber Daya Air dan Bina Marga Kota Bandung untuk keperluan pencatatan dan keamanan kunjungan,
+                {idt.lengkap} untuk keperluan pencatatan dan keamanan kunjungan,
                 sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.
               </span>
             </label>

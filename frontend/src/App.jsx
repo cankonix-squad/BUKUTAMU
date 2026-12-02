@@ -4,6 +4,7 @@ import Login from './pages/Login'
 import FormTamu from './pages/FormTamu'
 import DaftarKunjungan from './pages/DaftarKunjungan'
 import Admin from './pages/Admin'
+import { logoGagal, useIdentitas } from './identitas'
 
 function Protected({ children }) {
   return session.get() ? children : <Navigate to="/login" replace />
@@ -16,14 +17,15 @@ function AdminOnly({ children }) {
 function Layout({ children }) {
   const nav = useNavigate()
   const s = session.get()
+  const idt = useIdentitas()
   return (
     <>
       <header className="topbar">
         <div className="brand-wrap">
-          <img className="logo-mark" src="/logo-bandung.svg" alt="Lambang Kota Bandung" />
+          <img className="logo-mark" src={idt.logo} onError={logoGagal} alt={`Logo ${idt.lengkap}`} />
           <div className="brand">
             <strong>Buku Tamu Digital</strong>
-            <span>Dinas Sumber Daya Air dan Bina Marga Kota Bandung</span>
+            <span>{idt.lengkap}</span>
           </div>
         </div>
         <div className="topnav">

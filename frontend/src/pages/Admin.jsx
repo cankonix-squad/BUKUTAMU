@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, session } from '../api'
+import { logoGagal, muatUlangIdentitas, useIdentitas } from '../identitas'
 
 const hariIni = () => new Date().toLocaleDateString('sv-SE')
 const mingguLalu = () => { const d = new Date(); d.setDate(d.getDate() - 6); return d.toLocaleDateString('sv-SE') }
@@ -10,6 +11,7 @@ const TABS = [
   ['bidang', 'Bidang'],
   ['pegawai', 'Pegawai'],
   ['audit', 'Log Audit'],
+  ['identitas', 'Identitas Dinas'],
 ]
 
 export default function Admin() {
@@ -19,7 +21,7 @@ export default function Admin() {
       <header className="ft-head">
         <div>
           <h1>Admin</h1>
-          <p>Kelola akun petugas, bidang, pegawai tujuan, dan periksa log akses data pribadi.</p>
+          <p>Kelola akun petugas, bidang, pegawai tujuan, identitas Dinas, dan periksa log akses data pribadi.</p>
         </div>
       </header>
       <div className="adm-tabs" role="tablist">
@@ -32,6 +34,7 @@ export default function Admin() {
       {tab === 'bidang' && <TabBidang />}
       {tab === 'pegawai' && <TabPegawai />}
       {tab === 'audit' && <TabAudit />}
+      {tab === 'identitas' && <TabIdentitas />}
     </div>
   )
 }
@@ -348,6 +351,64 @@ function TabAudit() {
           <button type="button" className="secondary small" disabled={hal + 1 >= jumlahHal} onClick={() => setHal(hal + 1)}>Berikutnya ›</button>
         </div>
       </div>
+    </section>
+  )
+}
+
+// ---------- Identitas Dinas ----------
+
+function TabIdentitas() {
+  const idt = useIdentitas()
+  const [form, setForm] = useState(null)
+  const [pesan, setPesan] = useState(null) // {tipe, teks}
+  const [sibuk, setSibuk] = useState(false)
+  const data = form || idt
+  const set = (k) => (e) => setForm({ ...data, [k]: e.target.value })
+
+  async function jalankan(fn, sukses, bersihkanForm = false) {
+    setSibuk(true); setPesan(null)
+    try { await fn(); await muatUlangIdentitas(); if (bersihkanForm) setForm(null); setPesan({ tipe: 'ok', teks: sukses }) }
+    catch (x) { setPesan({ tipe: 'error', teks: x.message }) }
+    finally { setSibuk(false) }
+  }
+  function simpan(e) {
+    e.preventDefault()
+    const { nama_instansi, nama_daerah, nama_singkat, alamat } = data
+    jalankan(() => api.ubahIdentitas({ nama_instansi, nama_daerah, nama_singkat, alamat }), 'Identitas Dinas disimpan.', true)
+  }
+  function pilihLogo(e) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    if (f.size > 512 * 1024) { setPesan({ tipe: 'error', teks: 'Ukuran logo maksimal 512 KB.' }); return }
+    jalankan(() => api.unggahLogo(f), 'Logo diperbarui.')
+  }
+
+  return (
+    <section className="card ft-card">
+      {pesan && <div className={`alert ${pesan.tipe}`}>{pesan.teks}</div>}
+      <form className="adm-idt" onSubmit={simpan}>
+        <div className="adm-form">
+          <Field label="Nama instansi"><input required maxLength={120} value={data.nama_instansi} onChange={set('nama_instansi')} placeholder="Dinas Sumber Daya Air dan Bina Marga" /></Field>
+          <Field label="Daerah"><input maxLength={80} value={data.nama_daerah} onChange={set('nama_daerah')} placeholder="Kota Bandung" /></Field>
+          <Field label="Singkatan (judul tab browser)"><input maxLength={30} value={data.nama_singkat} onChange={set('nama_singkat')} placeholder="DSDABM" /></Field>
+          <Field label="Alamat (opsional)"><textarea maxLength={300} value={data.alamat} onChange={set('alamat')} /></Field>
+          <p className="muted">Nama instansi dan daerah tampil di halaman login, header aplikasi, dan pernyataan persetujuan tamu.</p>
+          <div className="row"><button type="submit" disabled={sibuk || !form}>{sibuk ? 'Menyimpan…' : 'Simpan Identitas'}</button>
+            {form && <button type="button" className="secondary" onClick={() => setForm(null)}>Batal</button>}</div>
+        </div>
+        <div className="adm-logo">
+          <span className="f-lbl">Logo</span>
+          <div className="adm-logo-box"><img src={idt.logo} onError={logoGagal} alt="Logo saat ini" /></div>
+          <p className="muted">PNG, JPEG, atau WebP, maks. 512 KB. Disarankan latar transparan.</p>
+          <label className={`scan-up adm-up ${sibuk ? 'off' : ''}`}>
+            Unggah Logo
+            <input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={sibuk} onChange={pilihLogo} />
+          </label>
+          {idt.ada_logo && <button type="button" className="secondary" disabled={sibuk}
+            onClick={() => jalankan(api.hapusLogo, 'Logo dikembalikan ke bawaan.')}>Pakai Logo Bawaan</button>}
+        </div>
+      </form>
     </section>
   )
 }

@@ -47,6 +47,11 @@ func (s *Server) Routes() http.Handler {
 		writeJSON(w, 200, map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("POST /api/auth/login", s.login)
+	mux.HandleFunc("GET /api/identitas", s.getIdentitas)
+	mux.HandleFunc("GET /api/identitas/logo", s.logo)
+	mux.Handle("PUT /api/identitas", admin(http.HandlerFunc(s.updateIdentitas)))
+	mux.Handle("PUT /api/identitas/logo", admin(http.HandlerFunc(s.uploadLogo)))
+	mux.Handle("DELETE /api/identitas/logo", admin(http.HandlerFunc(s.hapusLogo)))
 
 	mux.Handle("POST /api/auth/logout", staf(http.HandlerFunc(s.logout)))
 	mux.Handle("GET /api/me", staf(http.HandlerFunc(s.me)))

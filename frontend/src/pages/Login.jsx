@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, session } from '../api'
+import { logoGagal, useIdentitas } from '../identitas'
 
 const Ic = ({ d, size = 24, fill = 'currentColor' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} aria-hidden="true">{d}</svg>
@@ -60,6 +61,7 @@ function Ilustrasi() {
 
 export default function Login() {
   const nav = useNavigate()
+  const idt = useIdentitas()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
@@ -83,9 +85,9 @@ export default function Login() {
     <div className="lg">
       <section className="lg-hero">
         <div className="lg-brand">
-          <img src="/logo-bandung.svg" alt="Lambang Kota Bandung" />
+          <img src={idt.logo} onError={logoGagal} alt={`Logo ${idt.lengkap}`} />
           <div className="sep" />
-          <div><b>Dinas Sumber Daya Air dan Bina Marga</b><span>Kota Bandung</span></div>
+          <div><b>{idt.nama_instansi}</b>{idt.nama_daerah && <span>{idt.nama_daerah}</span>}</div>
         </div>
         <div className="lg-copy">
           <h1>Buku Tamu <em>Digital</em></h1>

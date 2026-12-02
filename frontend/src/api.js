@@ -58,6 +58,14 @@ export const api = {
   resetPassword: (id, password) => must(json('POST', `/api/pengguna/${id}/password`, { password })),
   audit: (params) => must(request('/api/audit?' + new URLSearchParams(params))),
   aksiAudit: () => must(request('/api/audit/aksi')),
+  identitas: () => must(request('/api/identitas')),
+  ubahIdentitas: (d) => must(json('PUT', '/api/identitas', d)),
+  unggahLogo: (file) => {
+    const fd = new FormData()
+    fd.append('logo', file)
+    return must(request('/api/identitas/logo', { method: 'PUT', body: fd }))
+  },
+  hapusLogo: () => must(json('DELETE', '/api/identitas/logo')),
   catatKunjungan: (data, fotoBlob) => {
     const fd = new FormData()
     fd.append('data', JSON.stringify(data))
