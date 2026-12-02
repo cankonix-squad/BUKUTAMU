@@ -3,15 +3,24 @@
 // tidak bisa diakses dari komputer lain.
 //
 // Mode:
-//   mock  : mensimulasikan tap KTP dengan data fiktif (untuk uji coba).
-//   pcsc  : membaca card reader e-KTP bersertifikat. Membutuhkan SAM dari
-//           Ditjen Dukcapil dan SDK reader; belum diimplementasikan.
+//
+//	mock  : mensimulasikan tap KTP dengan data fiktif (untuk uji coba).
+//	pcsc  : memakai reader PC/SC (mis. ACS ACR1281U-C8). Mendeteksi reader dan
+//	        membaca UID kartu. Data chip KTP-el butuh SAM dari Ditjen Dukcapil
+//	        dan SDK reader (lihat pcsc.go).
 //
 // Variabel lingkungan:
-//   KTP_AGENT_ADDR   alamat dengar (bawaan 127.0.0.1:7788)
-//   KTP_AGENT_MODE   mock | pcsc (bawaan mock)
-//   KTP_AGENT_ORIGIN origin aplikasi web yang diizinkan, pisahkan dengan koma
-//                    (bawaan http://localhost:5173,http://localhost:8000)
+//
+//	KTP_AGENT_ADDR   alamat dengar (bawaan 127.0.0.1:7788)
+//	KTP_AGENT_MODE   mock | pcsc (bawaan mock)
+//	KTP_AGENT_READER potongan nama reader yang dipakai pada mode pcsc
+//	                 (bawaan PICC, antarmuka contactless ACR1281U)
+//	KTP_AGENT_ORIGIN origin aplikasi web yang diizinkan, pisahkan dengan koma
+//	                 (bawaan http://localhost:5173,http://localhost:8000)
+//	KTP_AGENT_LOG    file log (opsional; dipakai saat berjalan tanpa jendela di Windows)
+//
+// Variabel juga dapat ditulis sebagai baris KUNCI=NILAI di file ktp-agent.env
+// yang terletak satu folder dengan program. Variabel lingkungan tetap diutamakan.
 package main
 
 import (
@@ -22,6 +31,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -48,14 +58,25 @@ type DataKTP struct {
 	Kewarganegaraan  string `json:"kewarganegaraan"`
 }
 
-type Reader interface {
-	Nama() string
-	Siap() error
-	// Baca menunggu kartu ditempel sampai ctx habis.
-	Baca(ctx context.Context) (*DataKTP, error)
+// Status kesiapan reader. Siap berarti data KTP bisa dibaca (tombol Tap KTP aktif).
+type Status struct {
+	Mode      string `json:"mode"`
+	Siap      bool   `json:"siap"`
+	Terhubung bool   `json:"terhubung"`
+	Reader    string `json:"reader,omitempty"`
+	UID       bool   `json:"uid"`  // bisa membaca UID kartu
+	Data      bool   `json:"data"` // bisa membaca data demografi KTP-el
+	Pesan     string `json:"pesan,omitempty"`
 }
 
-var errBelumSiap = errors.New("reader belum dikonfigurasi")
+type Reader interface {
+	Nama() string
+	Status() Status
+	// Baca menunggu kartu ditempel sampai ctx habis, lalu membaca data KTP.
+	Baca(ctx context.Context) (*DataKTP, error)
+	// UID menunggu kartu ditempel lalu mengembalikan UID kartu (hex).
+	UID(ctx context.Context) (string, error)
+}
 
 // mockReader bergantian mengembalikan dua penduduk fiktif yang juga ada di
 // adapter Dukcapil mock, sehingga alur tap -> cek Dukcapil bisa diuji penuh.
@@ -76,12 +97,29 @@ var contoh = []DataKTP{
 }
 
 func (*mockReader) Nama() string { return "mock" }
-func (*mockReader) Siap() error  { return nil }
-func (m *mockReader) Baca(ctx context.Context) (*DataKTP, error) {
+func (*mockReader) Status() Status {
+	return Status{Reader: "Reader simulasi", UID: true, Data: true}
+}
+
+func tunggu(ctx context.Context) error {
 	select {
 	case <-time.After(1500 * time.Millisecond): // simulasi menunggu kartu ditempel
+		return nil
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return ctx.Err()
+	}
+}
+
+func (m *mockReader) UID(ctx context.Context) (string, error) {
+	if err := tunggu(ctx); err != nil {
+		return "", err
+	}
+	return "04A1B2C3D4E5F6", nil
+}
+
+func (m *mockReader) Baca(ctx context.Context) (*DataKTP, error) {
+	if err := tunggu(ctx); err != nil {
+		return nil, err
 	}
 	m.mu.Lock()
 	d := contoh[m.n%len(contoh)]
@@ -90,18 +128,13 @@ func (m *mockReader) Baca(ctx context.Context) (*DataKTP, error) {
 	return &d, nil
 }
 
-// pcscReader adalah kerangka untuk card reader e-KTP resmi. Setelah SAM dan SDK
-// dari vendor reader tersedia, implementasikan Siap() (cek reader + SAM) dan
-// Baca() (tunggu kartu, autentikasi dengan SAM, baca data demografi).
-type pcscReader struct{}
-
-func (pcscReader) Nama() string { return "pcsc" }
-func (pcscReader) Siap() error {
-	return errors.New("reader e-KTP belum dikonfigurasi: butuh SAM dari Ditjen Dukcapil dan SDK reader")
-}
-func (r pcscReader) Baca(context.Context) (*DataKTP, error) { return nil, r.Siap() }
-
 func main() {
+	muatEnvFile()
+	if f := os.Getenv("KTP_AGENT_LOG"); f != "" {
+		if lf, err := os.OpenFile(f, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+			log.SetOutput(lf)
+		}
+	}
 	addr := env("KTP_AGENT_ADDR", "127.0.0.1:7788")
 	if host, _, err := net.SplitHostPort(addr); err != nil || !(host == "127.0.0.1" || host == "localhost" || host == "::1") {
 		log.Fatalf("KTP_AGENT_ADDR harus alamat loopback (127.0.0.1), bukan %q", addr)
@@ -116,7 +149,7 @@ func main() {
 	case "mock":
 		rd = &mockReader{}
 	case "pcsc":
-		rd = pcscReader{}
+		rd = newPCSC(env("KTP_AGENT_READER", "PICC"))
 	default:
 		log.Fatalf("KTP_AGENT_MODE tidak dikenal: %s", mode)
 	}
@@ -124,14 +157,14 @@ func main() {
 	var sibuk sync.Mutex // satu reader hanya bisa melayani satu pembacaan
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
-		st := map[string]any{"mode": rd.Nama(), "siap": true}
-		if err := rd.Siap(); err != nil {
-			st["siap"] = false
-			st["pesan"] = err.Error()
-		}
+		st := rd.Status()
+		st.Mode = rd.Nama()
+		st.Terhubung = st.Reader != ""
+		st.Siap = st.Terhubung && st.Data
 		tulis(w, http.StatusOK, st)
 	})
-	mux.HandleFunc("POST /baca", func(w http.ResponseWriter, r *http.Request) {
+	// baca menjalankan satu pembacaan dengan batas waktu 20 detik.
+	baca := func(w http.ResponseWriter, r *http.Request, fn func(context.Context) (any, error)) {
 		if !sibuk.TryLock() {
 			tulis(w, http.StatusConflict, map[string]string{"error": "reader sedang dipakai"})
 			return
@@ -139,15 +172,24 @@ func main() {
 		defer sibuk.Unlock()
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
-		d, err := rd.Baca(ctx)
+		d, err := fn(ctx)
 		switch {
 		case errors.Is(err, context.DeadlineExceeded):
-			tulis(w, http.StatusRequestTimeout, map[string]string{"error": "tidak ada KTP yang ditempel"})
+			tulis(w, http.StatusRequestTimeout, map[string]string{"error": "tidak ada kartu yang ditempel"})
 		case err != nil:
 			tulis(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
 		default:
 			tulis(w, http.StatusOK, d)
 		}
+	}
+	mux.HandleFunc("POST /baca", func(w http.ResponseWriter, r *http.Request) {
+		baca(w, r, func(c context.Context) (any, error) { return rd.Baca(c) })
+	})
+	mux.HandleFunc("POST /uid", func(w http.ResponseWriter, r *http.Request) {
+		baca(w, r, func(c context.Context) (any, error) {
+			uid, err := rd.UID(c)
+			return map[string]string{"uid": uid}, err
+		})
 	})
 
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -179,6 +221,28 @@ func tulis(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	json.NewEncoder(w).Encode(v)
+}
+
+// muatEnvFile membaca ktp-agent.env di folder program, bila ada.
+func muatEnvFile() {
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(exe), "ktp-agent.env"))
+	if err != nil {
+		return
+	}
+	for _, baris := range strings.Split(string(b), "\n") {
+		baris = strings.TrimSpace(baris)
+		k, v, ok := strings.Cut(baris, "=")
+		if !ok || strings.HasPrefix(baris, "#") {
+			continue
+		}
+		if k = strings.TrimSpace(k); os.Getenv(k) == "" {
+			os.Setenv(k, strings.TrimSpace(v))
+		}
+	}
 }
 
 func env(k, def string) string {
