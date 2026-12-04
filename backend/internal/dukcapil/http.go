@@ -77,6 +77,8 @@ func (c *HTTPClient) CekNIK(ctx context.Context, nik string) (*Penduduk, error) 
 // New memilih implementasi sesuai konfigurasi.
 func New(mode, url, user, password, ip string) (Client, error) {
 	switch mode {
+	case "off", "":
+		return OffClient{}, nil
 	case "mock":
 		return MockClient{}, nil
 	case "http":

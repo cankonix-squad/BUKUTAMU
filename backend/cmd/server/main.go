@@ -50,6 +50,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if !dukcapil.Aktif(dc) {
+		log.Println("Dukcapil nonaktif: data tamu diisi manual")
+	}
 	if cfg.DukcapilMode == "mock" {
 		log.Println("PERINGATAN: Dukcapil berjalan dalam mode MOCK (data fiktif)")
 	}

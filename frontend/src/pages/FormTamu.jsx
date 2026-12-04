@@ -48,6 +48,7 @@ const Ico = ({ d, size = 20 }) => <svg width={size} height={size} viewBox="0 0 2
 
 export default function FormTamu() {
   const idt = useIdentitas()
+  const dc = idt.dukcapil_aktif
   const [tamu, setTamu] = useState(kosong)
   const [status, setStatus] = useState(null) // {tipe, pesan}
   const [terverifikasi, setTerverifikasi] = useState(false)
@@ -101,6 +102,7 @@ export default function FormTamu() {
         setStatus({ tipe: 'warn', pesan: cadangan
           ? `${r.body.error || 'NIK tidak ditemukan'}. Data diisi dari pembacaan KTP; periksa dan lengkapi sesuai KTP asli.`
           : `${r.body.error || 'NIK tidak ditemukan'}. Silakan isi data sesuai KTP secara manual.` })
+        if (!dc && r.status === 404 && !cadangan) setTamu({ ...kosong, nik })
       }
     } catch (e) {
       setStatus({ tipe: 'error', pesan: e.message })
@@ -146,7 +148,7 @@ export default function FormTamu() {
         persetujuan_pdp: setuju,
       }, foto)
       reset()
-      setStatus({ tipe: 'ok', pesan: `Kunjungan tercatat (No. ${r.id})${r.terverifikasi ? '' : ' — data belum terverifikasi Dukcapil'}.` })
+      setStatus({ tipe: 'ok', pesan: `Kunjungan tercatat (No. ${r.id})${r.terverifikasi || !dc ? '' : ' — data belum terverifikasi Dukcapil'}.` })
       window.scrollTo(0, 0)
     } catch (e) {
       setStatus({ tipe: 'error', pesan: e.message })
@@ -175,12 +177,12 @@ export default function FormTamu() {
       <header className="ft-head">
         <div>
           <h1>Pencatatan Tamu Baru</h1>
-          <p>Cek NIK tamu ke Dukcapil, lengkapi tujuan kunjungan, lalu ambil foto tamu.</p>
+          <p>{dc ? 'Cek NIK tamu ke Dukcapil, lengkapi tujuan kunjungan, lalu ambil foto tamu.' : 'Isi data tamu sesuai KTP, lengkapi tujuan kunjungan, lalu ambil foto tamu.'}</p>
         </div>
-        <span className={`ft-chip ${terverifikasi ? 'ok' : ''}`}>
+        {dc && <span className={`ft-chip ${terverifikasi ? 'ok' : ''}`}>
           <Ico size={16} d={terverifikasi ? I.check : I.info} />
           {terverifikasi ? 'Data terverifikasi Dukcapil' : 'Belum diverifikasi'}
-        </span>
+        </span>}
       </header>
 
       {status && <div className={`alert ${status.tipe}`}>{status.pesan}</div>}
@@ -188,7 +190,7 @@ export default function FormTamu() {
       <div className="ft-layout">
         <div className="ft-main">
           <section className="card ft-card">
-            <div className="ft-card-head"><span className="num">1</span><div><h3>Nomor Induk Kependudukan</h3><p>Masukkan 16 digit NIK sesuai KTP, lalu tekan Cek Dukcapil.</p></div></div>
+            <div className="ft-card-head"><span className="num">1</span><div><h3>Nomor Induk Kependudukan</h3><p>{dc ? 'Masukkan 16 digit NIK sesuai KTP, lalu tekan Cek Dukcapil.' : 'Masukkan 16 digit NIK sesuai KTP, lalu tekan Cari. Data tamu yang pernah datang terisi otomatis.'}</p></div></div>
             <div className="nik-bar">
               <div className="nik-inp">
                 <Ico d={I.search} />
@@ -197,7 +199,7 @@ export default function FormTamu() {
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); cekNIK() } }} required />
                 <span className="nik-count">{tamu.nik.length}/16</span>
               </div>
-              <button type="button" className="btn-ic" onClick={cekNIK} disabled={mengecek}><Ico d={I.id} />{mengecek ? 'Mengecek…' : 'Cek Dukcapil'}</button>
+              <button type="button" className="btn-ic" onClick={cekNIK} disabled={mengecek}><Ico d={I.id} />{mengecek ? 'Mengecek…' : dc ? 'Cek Dukcapil' : 'Cari'}</button>
             </div>
             <div className="ktp-alt">
               <span>Atau baca langsung dari KTP:</span>
@@ -264,7 +266,7 @@ export default function FormTamu() {
           </section>
         </aside>
       </div>
-      {scan && <ScanKTP onHasil={pakaiKTP} onTutup={() => setScan(false)} />}
+      {scan && <ScanKTP dukcapil={dc} onHasil={pakaiKTP} onTutup={() => setScan(false)} />}
     </form>
   )
 }

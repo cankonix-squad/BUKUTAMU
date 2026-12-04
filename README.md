@@ -4,7 +4,7 @@ Aplikasi buku tamu berbasis web untuk Dinas Sumber Daya Air dan Bina Marga Kota 
 
 - **Backend**: Go (net/http), PostgreSQL (pgx)
 - **Frontend**: React + Vite
-- **Fitur**: cek NIK ke Dukcapil (adapter, saat ini mode mock), pencatatan seluruh elemen data KTP,
+- **Fitur**: cek NIK ke Dukcapil (adapter; bawaan `off` sampai PKS terbit), pencatatan seluruh elemen data KTP,
   tujuan kunjungan (bidang dan pegawai), foto tamu dari webcam, check-out, daftar kunjungan, log audit,
   identitas Dinas (nama dan logo) yang bisa diatur admin, dan tampilan yang dioptimalkan untuk kiosk layar sentuh.
 
@@ -53,7 +53,7 @@ npm run dev                  # http://localhost:5173, /api diteruskan ke :8080
 
 Kamera browser hanya berjalan di `localhost` atau HTTPS. Di server produksi wajib pakai HTTPS.
 
-### NIK contoh (mode mock)
+### NIK contoh (`DUKCAPIL_MODE=mock`, hanya untuk uji)
 
 | NIK | Nama |
 |---|---|
@@ -109,6 +109,14 @@ docs/                    panduan pengguna, instalasi/backup, skenario UAT
 
 Akses data kependudukan memerlukan **Perjanjian Kerja Sama (PKS)** pemanfaatan data kependudukan
 dengan Ditjen Dukcapil Kemendagri (pengajuan biasanya melalui Disdukcapil Kota Bandung).
+Mode `DUKCAPIL_MODE`:
+
+| Mode | Perilaku |
+|---|---|
+| `off` (bawaan) | Tanpa Dukcapil. Tombol **Cari** mengisi data dari kunjungan sebelumnya bila tamu pernah datang; selain itu data diisi manual atau dari foto KTP. Label verifikasi disembunyikan |
+| `mock` | Data fiktif untuk uji/demo. **Jangan dipakai di produksi** |
+| `http` | Layanan resmi |
+
 Setelah PKS terbit dan spesifikasi teknis diterima:
 
 1. Sesuaikan `backend/internal/dukcapil/http.go` (format request/response saat ini masih placeholder).
@@ -186,7 +194,7 @@ URL: https://bukutamu.cankonix.com. Workflow: `.github/workflows/production.yml`
 Secrets GitHub: `PROD_SSH_KEY`, `PROD_KNOWN_HOSTS`. Key khusus dibatasi melalui forced SSH command dan forwarding dimatikan.
 Konfigurasi rahasia ada di VPS: `shared/.env` (mode 600); tidak dikirim dari repository.
 Akun awal: `admin`; password awal tersimpan sebagai `ADMIN_PASSWORD` di file tersebut.
-Dukcapil masih menggunakan **mock**, mengikuti konfigurasi awal aplikasi; integrasi resmi harus dikonfigurasi terpisah.
+Dukcapil: `DUKCAPIL_MODE=off` (tanpa integrasi). Pastikan `shared/.env` tidak berisi `DUKCAPIL_MODE=mock`.
 
 Database dan foto memakai volume tetap `bukutamu_pgdata` dan `bukutamu_foto`.
 Jangan menjalankan `docker compose down -v`. Cadangkan `shared/.env`, database, dan volume foto ke lokasi terpisah.

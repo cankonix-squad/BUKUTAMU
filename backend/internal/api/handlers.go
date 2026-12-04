@@ -135,6 +135,14 @@ func (s *Server) cekNIK(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		writeJSON(w, 200, map[string]any{"terverifikasi": true, "sumber": "dukcapil", "data": p, "no_hp": noHP})
+	case errors.Is(err, dukcapil.ErrDisabled):
+		// Tanpa Dukcapil: isi dari kunjungan sebelumnya bila tamu pernah datang.
+		if lama, e := s.Store.TamuByNIK(r.Context(), nik); e == nil {
+			writeJSON(w, 200, map[string]any{"terverifikasi": false, "sumber": "riwayat", "data": lama, "no_hp": lama.NoHP,
+				"peringatan": "Tamu pernah berkunjung. Data diambil dari kunjungan sebelumnya; cocokkan dengan KTP asli"})
+			return
+		}
+		writeJSON(w, 404, map[string]any{"terverifikasi": false, "error": "NIK belum pernah tercatat"})
 	case errors.Is(err, dukcapil.ErrNotFound):
 		writeJSON(w, 404, map[string]any{"terverifikasi": false, "error": err.Error()})
 	default:

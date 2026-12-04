@@ -3,7 +3,7 @@ import { ocrKTP } from '../ktp'
 
 // Modal untuk memotret KTP (webcam) atau mengunggah foto KTP, lalu membacanya dengan OCR.
 // onHasil(data) dipanggil setelah petugas memeriksa dan menyetujui NIK hasil bacaan.
-export default function ScanKTP({ onHasil, onTutup }) {
+export default function ScanKTP({ dukcapil, onHasil, onTutup }) {
   const videoRef = useRef(null)
   const streamRef = useRef(null)
   const [err, setErr] = useState('')
@@ -90,14 +90,14 @@ export default function ScanKTP({ onHasil, onTutup }) {
             <label className="f"><span className="f-lbl">NIK hasil bacaan — periksa dengan KTP asli</span>
               <input className="nik" inputMode="numeric" maxLength={16} value={nik} onChange={(e) => setNik(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (nikValid) onHasil({ ...hasil, nik }) } }} />
             </label>
-            <p className="scan-info">{hasil.nama ? <>Nama terbaca: <b>{hasil.nama}</b>. </> : null}{terbaca} kolom lain terbaca dan dipakai bila NIK tidak ditemukan di Dukcapil.</p>
+            <p className="scan-info">{hasil.nama ? <>Nama terbaca: <b>{hasil.nama}</b>. </> : null}{terbaca}{dukcapil ? ' kolom lain terbaca dan dipakai bila NIK tidak ditemukan di Dukcapil.' : ' kolom lain terbaca dan diisikan ke form untuk diperiksa.'}</p>
           </div>
         )}
 
         <div className="scan-act">
           {!pratinjau && <button type="button" onClick={potret} disabled={!kameraOn}>Potret KTP</button>}
           {pratinjau && proses === null && <button type="button" className="secondary" onClick={onTutup}>Batal</button>}
-          {hasil && <button type="button" disabled={!nikValid} onClick={() => onHasil({ ...hasil, nik })}>Pakai &amp; Cek Dukcapil</button>}
+          {hasil && <button type="button" disabled={!nikValid} onClick={() => onHasil({ ...hasil, nik })}>{dukcapil ? 'Pakai & Cek Dukcapil' : 'Pakai Data Ini'}</button>}
           {!pratinjau && <label className="secondary scan-up">Unggah foto<input type="file" accept="image/*" onChange={unggah} hidden /></label>}
         </div>
         <p className="scan-note">Foto KTP hanya diproses di browser ini dan tidak disimpan maupun dikirim ke server.</p>

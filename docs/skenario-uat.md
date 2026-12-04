@@ -4,8 +4,8 @@ Dipakai pada tahap **4. Uji coba** sebelum BAST. Setiap skenario diberi hasil **
 Integrasi resmi Dukcapil dan pembacaan chip KTP-el (tahap 5) dicatat terpisah. Selama prasyarat eksternalnya
 belum tersedia, keduanya diuji dalam mode uji.
 
-Data uji (mode uji Dukcapil): NIK `3273010101900001` (BUDI SANTOSO) dan `3273024505950002` (SITI RAHAYU).
-NIK lain dianggap tidak terdaftar.
+Tahap ini memakai `DUKCAPIL_MODE=off` (tanpa Dukcapil). Skenario Dukcapil (C9 dan C10) baru diuji setelah PKS,
+atau di server uji dengan `DUKCAPIL_MODE=mock` memakai NIK `3273010101900001` (BUDI SANTOSO) dan `3273024505950002` (SITI RAHAYU).
 
 Lokasi: __________________  Tanggal: ____ / ____ / 20____
 
@@ -35,20 +35,22 @@ Lokasi: __________________  Tanggal: ____ / ____ / 20____
 
 | No | Skenario | Hasil yang diharapkan | Hasil | Paraf |
 |---|---|---|---|---|
-| C1 | Ketik NIK uji, Cek Dukcapil | Data KTP terisi dan terkunci, label Terverifikasi | | |
-| C2 | Ketik NIK tidak terdaftar | Pesan tidak ditemukan; data bisa diisi manual | | |
+| C1 | Ketik NIK baru, sentuh Cari | Pesan "NIK belum pernah tercatat"; data diisi manual | | |
+| C2 | Ketik NIK tamu yang pernah berkunjung, sentuh Cari | Data dan No. HP terisi dari kunjungan sebelumnya dan masih bisa diubah | | |
 | C3 | Foto KTP (potret atau unggah) | NIK dan data terbaca; petugas bisa mengoreksi sebelum dipakai | | |
 | C4 | Foto KTP saat kiosk tanpa internet publik | OCR tetap berjalan (aset dari server aplikasi) | | |
-| C5 | Tap KTP (mode uji agen) | Data KTP terisi lalu dicek ke Dukcapil | | |
+| C5 | Tap KTP (mode uji agen) | Data KTP terisi ke form | | |
 | C6 | Pilih bidang | Daftar pegawai hanya berisi pegawai bidang tersebut | | |
 | C7 | Simpan tanpa foto atau tanpa persetujuan | Ditolak dengan pesan yang jelas | | |
-| C8 | Simpan lengkap (manual dan terverifikasi) | Tersimpan; form kosong kembali; muncul di Daftar Kunjungan dengan status sesuai | | |
+| C8 | Simpan lengkap | Tersimpan; form kosong kembali; muncul di Daftar Kunjungan | | |
+| C9 | *(setelah PKS / mode mock)* Ketik NIK terdaftar, Cek Dukcapil | Data KTP terisi dan terkunci, label Terverifikasi | | |
+| C10 | *(setelah PKS / mode mock)* Ketik NIK tidak terdaftar | Pesan tidak ditemukan; disimpan berlabel Manual | | |
 
 ## D. Daftar kunjungan dan check-out
 
 | No | Skenario | Hasil yang diharapkan | Hasil | Paraf |
 |---|---|---|---|---|
-| D1 | Buka Daftar Kunjungan | Ringkasan total, masih di lokasi, sudah check-out, dan terverifikasi sesuai data | | |
+| D1 | Buka Daftar Kunjungan | Ringkasan total, masih di lokasi, dan sudah check-out sesuai data | | |
 | D2 | Cari nama; filter bidang dan tanggal | Hasil sesuai filter | | |
 | D3 | Centang "Masih di lokasi" | Hanya tamu yang belum check-out | | |
 | D4 | Check-out | Waktu keluar tercatat; tamu hilang dari "Masih di lokasi" | | |

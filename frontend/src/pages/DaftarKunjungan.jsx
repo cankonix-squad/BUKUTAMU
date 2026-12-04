@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
+import { useIdentitas } from '../identitas'
 
 const hariIni = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD waktu lokal
 const jam = (t) => (t ? new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '–')
 
 export default function DaftarKunjungan() {
+  const idt = useIdentitas()
   const [dari, setDari] = useState(hariIni())
   const [sampai, setSampai] = useState(hariIni())
   const [bidangId, setBidangId] = useState('')
@@ -66,11 +68,11 @@ export default function DaftarKunjungan() {
         </button>
       </header>
 
-      <div className="dk-stats">
+      <div className={`dk-stats${idt.dukcapil_aktif ? '' : ' tiga'}`}>
         <div className="dk-stat"><span className="lbl">Total Kunjungan</span><b>{stat.total}</b></div>
         <div className="dk-stat blue"><span className="lbl">Masih di Lokasi</span><b>{stat.aktif}</b></div>
         <div className="dk-stat gray"><span className="lbl">Sudah Check-out</span><b>{stat.keluar}</b></div>
-        <div className="dk-stat green"><span className="lbl">Terverifikasi Dukcapil</span><b>{stat.verif}</b></div>
+        {idt.dukcapil_aktif && <div className="dk-stat green"><span className="lbl">Terverifikasi Dukcapil</span><b>{stat.verif}</b></div>}
       </div>
 
       <section className="card dk-card">
@@ -114,7 +116,7 @@ export default function DaftarKunjungan() {
                       <span className="dk-av">{(k.nama_tamu || '?').trim().charAt(0).toUpperCase()}</span>
                       <div>
                         <b>{k.nama_tamu}</b>
-                        {k.terverifikasi ? <span className="pill ok">Terverifikasi</span> : <span className="pill warn">Manual</span>}
+                        {k.terverifikasi ? <span className="pill ok">Terverifikasi</span> : idt.dukcapil_aktif && <span className="pill warn">Manual</span>}
                       </div>
                     </div>
                   </td>

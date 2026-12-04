@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/dsdabm-bandung/buku-tamu/backend/internal/dukcapil"
 	"github.com/dsdabm-bandung/buku-tamu/backend/internal/store"
 )
 
@@ -20,7 +21,10 @@ func (s *Server) getIdentitas(w http.ResponseWriter, r *http.Request) {
 		internalErr(w, err)
 		return
 	}
-	writeJSON(w, 200, i)
+	writeJSON(w, 200, struct {
+		store.Identitas
+		DukcapilAktif bool `json:"dukcapil_aktif"`
+	}{i, dukcapil.Aktif(s.Dukcapil)})
 }
 
 func (s *Server) updateIdentitas(w http.ResponseWriter, r *http.Request) {

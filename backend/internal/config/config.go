@@ -19,7 +19,7 @@ type Config struct {
 	// TrustedProxies: IP/CIDR reverse proxy yang boleh mengisi X-Forwarded-For (pisahkan dengan koma).
 	TrustedProxies string
 
-	DukcapilMode     string // "mock" | "http"
+	DukcapilMode     string // "off" | "mock" | "http"
 	DukcapilURL      string
 	DukcapilUser     string
 	DukcapilPassword string
@@ -44,7 +44,7 @@ func Load() (*Config, error) {
 		StorageDir:       env("STORAGE_DIR", "./data/foto"),
 		CORSOrigin:       env("CORS_ORIGIN", "http://localhost:5173"),
 		TrustedProxies:   env("TRUSTED_PROXIES", "127.0.0.1,::1"),
-		DukcapilMode:     env("DUKCAPIL_MODE", "mock"),
+		DukcapilMode:     env("DUKCAPIL_MODE", "off"),
 		DukcapilURL:      os.Getenv("DUKCAPIL_URL"),
 		DukcapilUser:     os.Getenv("DUKCAPIL_USER"),
 		DukcapilPassword: os.Getenv("DUKCAPIL_PASSWORD"),

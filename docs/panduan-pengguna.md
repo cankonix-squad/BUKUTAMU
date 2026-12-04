@@ -20,12 +20,15 @@ Pilih salah satu cara:
 
 | Cara | Langkah | Hasil |
 |---|---|---|
-| Ketik NIK | Ketik 16 digit NIK, sentuh **Cek Dukcapil** | Bila NIK terdaftar, data KTP terisi dan terkunci (label *Terverifikasi*) |
+| Ketik NIK | Ketik 16 digit NIK, sentuh **Cari** | Bila tamu pernah berkunjung, data terisi dari kunjungan sebelumnya. **Cocokkan dengan KTP asli** |
 | Foto KTP | Sentuh **Foto KTP**, arahkan KTP ke kamera dalam bingkai, sentuh **Potret KTP** (atau **Unggah foto**) | NIK dan data terbaca otomatis. **Cocokkan NIK dengan KTP asli** sebelum dipakai |
 | Tap KTP | Sentuh **Tap KTP**, tempelkan KTP-el ke card reader di panel depan | Aktif setelah SAM Dukcapil terpasang. Sebelum itu, statusnya tertulis "Card reader terhubung; data chip KTP-el menunggu SAM Dukcapil" |
 
-Bila NIK tidak ditemukan atau layanan Dukcapil tidak tersedia, isi data secara manual.
-Kunjungan seperti ini tercatat berstatus **Manual**.
+Bila NIK belum pernah tercatat, isi data sesuai KTP secara manual.
+
+> Saat ini aplikasi berjalan **tanpa integrasi Dukcapil**. Setelah PKS Dukcapil aktif, tombol berubah menjadi
+> **Cek Dukcapil**: data NIK terdaftar terisi dan terkunci (label *Terverifikasi*), sedangkan data yang diisi
+> sendiri berlabel **Manual**.
 
 ### Langkah 2 dan 3: tujuan kunjungan
 
@@ -45,7 +48,7 @@ Sentuh **Ambil Ulang** bila wajah kurang jelas.
 
 Menu **Daftar Kunjungan**.
 
-- Kartu ringkasan di atas menampilkan jumlah kunjungan, tamu yang masih di lokasi, tamu yang sudah keluar, dan tamu terverifikasi.
+- Kartu ringkasan di atas menampilkan jumlah kunjungan, tamu yang masih di lokasi, dan tamu yang sudah keluar (ditambah tamu terverifikasi bila Dukcapil aktif).
 - Gunakan pencarian (nama, keperluan, bidang), filter **Bidang**, rentang tanggal **Dari**/**Sampai**, dan centang **Masih di lokasi**.
 - Saat tamu pulang, sentuh **Check-out** pada barisnya.
 - **Lihat Foto** menampilkan foto tamu. Setiap kali foto dilihat, akses itu tercatat di log audit.
