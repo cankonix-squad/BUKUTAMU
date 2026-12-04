@@ -40,7 +40,7 @@ export default function IsianCari({ value, onChange, onBlur, opsi = [], placehol
   const tampil = buka && !readOnly && semua.length > 0
   return (
     <div className={`ic ${tampil ? 'buka' : ''}`}>
-      <input value={value} maxLength={maxLength} placeholder={placeholder} readOnly={readOnly} autoComplete="off"
+      <input value={value} title={value || undefined} maxLength={maxLength} placeholder={placeholder} readOnly={readOnly} autoComplete="off"
         role="combobox" aria-expanded={tampil} aria-autocomplete="list"
         onChange={(e) => { onChange(e.target.value); setBuka(true); setAktif(0) }}
         onFocus={() => { setBuka(true); setAktif(0) }}

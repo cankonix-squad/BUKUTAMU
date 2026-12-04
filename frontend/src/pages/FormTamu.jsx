@@ -29,10 +29,10 @@ const alamatKTP = [
   ['alamat', 'Alamat', null, 8],
   ['rt', 'RT', null, 2],
   ['rw', 'RW', null, 2],
-  ['provinsi', 'Provinsi', null, 3],
-  ['kabupaten_kota', 'Kabupaten/Kota', null, 3],
-  ['kecamatan', 'Kecamatan', null, 3],
-  ['kelurahan', 'Kelurahan/Desa', null, 3],
+  ['provinsi', 'Provinsi', null, 6],
+  ['kabupaten_kota', 'Kabupaten/Kota', null, 6],
+  ['kecamatan', 'Kecamatan', null, 6],
+  ['kelurahan', 'Kelurahan/Desa', null, 6],
 ]
 
 const I = {
