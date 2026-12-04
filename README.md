@@ -125,6 +125,13 @@ Setelah PKS terbit dan spesifikasi teknis diterima:
 Server selalu memverifikasi ulang NIK ke Dukcapil saat menyimpan, sehingga status "terverifikasi"
 dan data KTP tidak dapat dipalsukan dari browser.
 
+## Data wilayah
+
+Saran isian alamat dan tempat lahir memakai kode wilayah Kepmendagri No 300.2.2-2138 Tahun 2025
+dari [cahyadsn/wilayah](https://github.com/cahyadsn/wilayah) (MIT), disimpan di
+`backend/internal/wilayah/wilayah.tsv.gz` dan dibenamkan ke binary (`GET /api/wilayah`).
+Untuk memperbarui, ganti file tersebut dengan format `kode<TAB>NAMA` per baris.
+
 ## Baca KTP: tap e-KTP dan foto KTP
 
 Selain mengetik NIK, petugas bisa membaca identitas langsung dari KTP. NIK hasil bacaan tetap dicek ke Dukcapil;

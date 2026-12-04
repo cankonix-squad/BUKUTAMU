@@ -45,6 +45,7 @@ Lokasi: __________________  Tanggal: ____ / ____ / 20____
 | C8 | Simpan lengkap | Tersimpan; form kosong kembali; muncul di Daftar Kunjungan | | |
 | C9 | *(setelah PKS / mode mock)* Ketik NIK terdaftar, Cek Dukcapil | Data KTP terisi dan terkunci, label Terverifikasi | | |
 | C10 | *(setelah PKS / mode mock)* Ketik NIK tidak terdaftar | Pesan tidak ditemukan; disimpan berlabel Manual | | |
+| C11 | Ketik provinsi "jawa barat", lalu pilih kabupaten/kota, kecamatan, dan kelurahan | Setiap daftar hanya berisi wilayah di bawah pilihan sebelumnya; nama dirapikan ke penulisan baku | | |
 
 ## D. Daftar kunjungan dan check-out
 

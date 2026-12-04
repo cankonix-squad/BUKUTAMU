@@ -41,6 +41,7 @@ export const api = {
   logout: () => json('POST', '/api/auth/logout').catch(() => {}),
   cekNIK: (nik) => request(`/api/nik/${nik}`),
   bidang: () => must(request('/api/bidang')),
+  wilayah: (params) => must(request('/api/wilayah?' + new URLSearchParams(params))),
   pegawai: (bidangId) => must(request(`/api/pegawai?bidang_id=${bidangId || 0}`)),
   kunjungan: (params) => must(request('/api/kunjungan?' + new URLSearchParams(params))),
   checkout: (id) => must(json('POST', `/api/kunjungan/${id}/keluar`)),

@@ -56,6 +56,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /api/auth/logout", staf(http.HandlerFunc(s.logout)))
 	mux.Handle("GET /api/me", staf(http.HandlerFunc(s.me)))
 	mux.Handle("GET /api/nik/{nik}", staf(http.HandlerFunc(s.cekNIK)))
+	mux.Handle("GET /api/wilayah", staf(http.HandlerFunc(s.listWilayah)))
 	mux.Handle("GET /api/bidang", staf(http.HandlerFunc(s.listBidang)))
 	mux.Handle("POST /api/bidang", admin(http.HandlerFunc(s.createBidang)))
 	mux.Handle("GET /api/pegawai", staf(http.HandlerFunc(s.listPegawai)))

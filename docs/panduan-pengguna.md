@@ -30,6 +30,10 @@ Bila NIK belum pernah tercatat, isi data sesuai KTP secara manual.
 > **Cek Dukcapil**: data NIK terdaftar terisi dan terkunci (label *Terverifikasi*), sedangkan data yang diisi
 > sendiri berlabel **Manual**.
 
+Kolom **Provinsi**, **Kabupaten/Kota**, **Kecamatan**, dan **Kelurahan/Desa** menampilkan daftar wilayah resmi
+Kemendagri. Isi berurutan dari provinsi: daftar kolom berikutnya menyesuaikan pilihan di atasnya.
+**Tempat Lahir** menampilkan saran nama kabupaten/kota. Semua kolom ini tetap bisa diketik bebas bila nama di KTP tidak ada di daftar.
+
 ### Langkah 2 dan 3: tujuan kunjungan
 
 Pilih **Bidang**, ketik nama **Pegawai yang Dituju** (bebas; nama dari data master muncul sebagai saran), isi **Instansi/Asal** (opsional) dan **Keperluan**.

@@ -4,6 +4,7 @@ import Kamera from '../components/Kamera'
 import ScanKTP from '../components/ScanKTP'
 import { agenKTP } from '../ktp'
 import { useIdentitas } from '../identitas'
+import { useWilayah, cari } from '../wilayah'
 
 const kosong = {
   nik: '', nama: '', tempat_lahir: '', tanggal_lahir: '', jenis_kelamin: '', golongan_darah: '',
@@ -27,10 +28,10 @@ const alamatKTP = [
   ['alamat', 'Alamat', null, 8],
   ['rt', 'RT', null, 2],
   ['rw', 'RW', null, 2],
-  ['kelurahan', 'Kelurahan/Desa', null, 3],
-  ['kecamatan', 'Kecamatan', null, 3],
-  ['kabupaten_kota', 'Kabupaten/Kota', null, 3],
   ['provinsi', 'Provinsi', null, 3],
+  ['kabupaten_kota', 'Kabupaten/Kota', null, 3],
+  ['kecamatan', 'Kecamatan', null, 3],
+  ['kelurahan', 'Kelurahan/Desa', null, 3],
 ]
 
 const I = {
@@ -66,6 +67,18 @@ export default function FormTamu() {
   const [scan, setScan] = useState(false)
   const [tapping, setTapping] = useState(false)
   const [agen, setAgen] = useState(null)
+  const wil = useWilayah(tamu.provinsi, tamu.kabupaten_kota, tamu.kecamatan)
+  // Saran per kolom; kolom lain tanpa daftar.
+  const saran = {
+    tempat_lahir: wil.lahir, provinsi: wil.prov.map((w) => w.nama), kabupaten_kota: wil.kab.map((w) => w.nama),
+    kecamatan: wil.kec.map((w) => w.nama), kelurahan: wil.kel.map((w) => w.nama),
+  }
+  // Nama yang cocok dengan daftar (mis. "Bandung", "PROV. JAWA BARAT") dirapikan ke nama baku saat kolom ditinggalkan.
+  const rapikan = (k) => () => {
+    const daftar = { provinsi: wil.prov, kabupaten_kota: wil.kab, kecamatan: wil.kec, kelurahan: wil.kel }[k]
+    const w = daftar && cari(daftar, tamu[k])
+    if (w && w.nama !== tamu[k]) setTamu((t) => ({ ...t, [k]: w.nama }))
+  }
 
   useEffect(() => { agenKTP.status().then(setAgen) }, [])
 
@@ -167,8 +180,11 @@ export default function FormTamu() {
           {tipe.map((o) => <option key={o}>{o}</option>)}
         </select>
       ) : (
-        <input type={tipe === 'date' ? 'date' : 'text'} value={tamu[k]} onChange={set(k)}
-          readOnly={terverifikasi} required={k === 'nama'} />
+        <>
+          <input type={tipe === 'date' ? 'date' : 'text'} value={tamu[k]} onChange={set(k)} onBlur={rapikan(k)}
+            readOnly={terverifikasi} required={k === 'nama'} list={saran[k] ? `wil-${k}` : undefined} autoComplete="off" />
+          {saran[k] && !terverifikasi && <datalist id={`wil-${k}`}>{saran[k].map((n, i) => <option key={i} value={n} />)}</datalist>}
+        </>
       )}
     </label>
   )
