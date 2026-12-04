@@ -98,6 +98,26 @@ Server tujuan harus memakai `NIK_ENC_KEY` dan `NIK_HASH_KEY` yang sama dengan sa
 
 ## C. Kiosk (Windows 11)
 
+### C.0 Spesifikasi card reader
+
+| Item | Spesifikasi |
+|---|---|
+| Model | ACS ACR1281U-C8 (RFID smart card reader) |
+| Interface | USB 2.0 Full Speed |
+| Frekuensi | 13,56 MHz |
+| Catu daya | 5 V DC melalui USB, 200 mA |
+| Kecepatan smart card | Hingga 848 kbps |
+| Standar | ISO 14443 Type A dan Type B |
+
+Kesesuaian dengan aplikasi:
+
+- Reader dikenali Windows sebagai reader PC/SC dan dipakai `ktp-agent` mode `pcsc`.
+  Agen memilih antarmuka contactless yang namanya memuat `PICC`.
+- KTP-el memakai ISO 14443 **Type B**, sehingga chip KTP terdeteksi dan nomor chip (UID) dapat dibaca.
+  Kartu visitor RFID MIFARE (**Type A**) juga didukung bila kelak dipakai.
+- Data kependudukan di chip KTP-el (NIK, nama, alamat) **tidak dapat dibaca tanpa SAM Dukcapil** di slot SAM reader,
+  beserta PKS dan SDK resmi (lihat C.3). Sebelum itu, pencatatan memakai ketik NIK atau Foto KTP.
+
 ### C.1 Browser mode kiosk
 
 1. Buat akun Windows lokal khusus kiosk (bukan administrator) dan aktifkan login otomatis.
