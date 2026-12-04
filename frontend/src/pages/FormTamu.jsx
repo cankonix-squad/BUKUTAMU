@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api'
 import Kamera from '../components/Kamera'
 import ScanKTP from '../components/ScanKTP'
+import IsianCari from '../components/IsianCari'
 import { agenKTP } from '../ktp'
 import { useIdentitas } from '../identitas'
 import { useWilayah, cari } from '../wilayah'
@@ -179,12 +180,12 @@ export default function FormTamu() {
           <option value="">Pilih…</option>
           {tipe.map((o) => <option key={o}>{o}</option>)}
         </select>
+      ) : saran[k] ? (
+        <IsianCari value={tamu[k]} opsi={saran[k]} readOnly={terverifikasi} onBlur={rapikan(k)}
+          onChange={(v) => setTamu((t) => ({ ...t, [k]: v }))} placeholder="Ketik untuk mencari…" />
       ) : (
-        <>
-          <input type={tipe === 'date' ? 'date' : 'text'} value={tamu[k]} onChange={set(k)} onBlur={rapikan(k)}
-            readOnly={terverifikasi} required={k === 'nama'} list={saran[k] ? `wil-${k}` : undefined} autoComplete="off" />
-          {saran[k] && !terverifikasi && <datalist id={`wil-${k}`}>{saran[k].map((n, i) => <option key={i} value={n} />)}</datalist>}
-        </>
+        <input type={tipe === 'date' ? 'date' : 'text'} value={tamu[k]} onChange={set(k)}
+          readOnly={terverifikasi} required={k === 'nama'} />
       )}
     </label>
   )
@@ -249,11 +250,8 @@ export default function FormTamu() {
                 </select>
               </label>
               <label className="f s6"><span className="f-lbl">Pegawai yang Dituju</span>
-                <input list="daftar-pegawai" value={pegawaiNama} maxLength={100} onChange={(e) => setPegawaiNama(e.target.value)}
-                  placeholder="Ketik nama pegawai (opsional)" autoComplete="off" />
-                <datalist id="daftar-pegawai">
-                  {pegawai.map((p) => <option key={p.id} value={p.nama}>{p.jabatan || ''}</option>)}
-                </datalist>
+                <IsianCari value={pegawaiNama} onChange={setPegawaiNama} maxLength={100}
+                  opsi={pegawai.map((p) => ({ nilai: p.nama, ket: p.jabatan }))} placeholder="Ketik nama pegawai (opsional)" />
               </label>
               <label className="f s12"><span className="f-lbl">Instansi/Asal <small>(opsional)</small></span><input value={instansi} onChange={(e) => setInstansi(e.target.value)} placeholder="Contoh: PT Maju Jaya, Kecamatan Coblong, atau pribadi" /></label>
               <label className="f s12"><span className="f-lbl">Keperluan<i className="req">*</i></span><textarea value={keperluan} onChange={(e) => setKeperluan(e.target.value)} rows={3} placeholder="Jelaskan keperluan kunjungan secara singkat" required /></label>
