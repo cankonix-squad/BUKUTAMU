@@ -156,5 +156,6 @@ Hanya akun berperan **admin** yang melihat menu ini.
 | Login kiosk ditolak | Alamat IP perangkat tidak ada di daftar IP kiosk. Minta admin menambahkan IP tersebut |
 | Kiosk menampilkan "Layanan Buku Tamu Sudah Tutup" | Waktu sudah melewati jam tutup layanan. Ubah jam tutup di Pengaturan Layanan bila perlu |
 | Data kiosk tidak langsung muncul di data tamu | Normal: data kiosk masih berupa usulan sampai resepsionis memverifikasi KTP asli |
+| NIK tamu salah ketik di kiosk | NIK tidak dapat diubah saat verifikasi. Tolak kunjungan itu, lalu daftarkan ulang lewat **Daftar Langsung** dengan NIK yang benar |
 | "Sesi berakhir" | Login ulang. Penyebabnya bisa browser ditutup, logout di perangkat lain, atau perubahan akun oleh admin |
 | Login diblokir | Tunggu 15 menit, atau minta admin mereset password |

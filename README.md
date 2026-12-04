@@ -71,6 +71,19 @@ npm run dev                  # http://localhost:5173, /api diteruskan ke :8080
 
 Kamera browser hanya berjalan di `localhost` atau HTTPS. Di server produksi wajib pakai HTTPS.
 
+### Test integrasi store
+
+Test ini menjalankan migrasi dan menguji usulan kiosk, transisi status, kartu unik, kedaluwarsa, dan
+masking. Gunakan **database uji kosong**, bukan database produksi:
+
+```bash
+cd backend
+TEST_DATABASE_URL='postgres://bukutamu:bukutamu@localhost:5432/bukutamu_test?sslmode=disable' \
+  go test ./internal/store -run TestStoreIntegration -v
+```
+
+CI menjalankan test yang sama dengan service PostgreSQL sementara.
+
 ### NIK contoh (`DUKCAPIL_MODE=mock`, hanya untuk uji)
 
 | NIK | Nama |
@@ -154,8 +167,10 @@ Admin mengatur di **Admin › Pengaturan Layanan**:
 > dari kanan dan berhenti di hop pertama yang tidak ada di `TRUSTED_PROXIES`. Ini hanya menjadi batas
 > keamanan bila Traefik/nginx menambahkan IP klien asli ke ujung kanan header. Pastikan konfigurasi
 > `forwardedHeaders` Traefik tidak meneruskan `X-Forwarded-For` kiriman klien apa adanya. Di produksi,
-> `TRUSTED_PROXIES` hanya berisi jaringan proxy (`172.16.0.0/12` dan loopback), bukan seluruh rentang IP
-> privat. Sesuaikan CIDR tersebut bila jaringan Docker/Traefik di server memakai rentang lain.
+> isi `TRUSTED_PROXIES` di `shared/.env` dengan **subnet proxy Docker yang sebenarnya** (mis.
+> `172.18.0.0/16`), bukan rentang IP privat lebar. Aplikasi menolak menyimpan daftar IP kiosk yang
+> beririsan dengan `TRUSTED_PROXIES`, karena IP tersebut akan dianggap sebagai proxy. Pastikan juga IP
+> LAN kiosk tidak berada di subnet proxy.
 
 Akun kiosk dibuat dari tab yang sama (atau tab **Pengguna** dengan peran Kiosk). Satu akun kiosk dapat
 dipakai di beberapa perangkat, tetapi sebaiknya satu akun per lokasi agar pembatasan IP jelas.
@@ -185,8 +200,9 @@ Setelah PKS terbit dan spesifikasi teknis diterima:
 1. Sesuaikan `backend/internal/dukcapil/http.go` (format request/response saat ini masih placeholder).
 2. Set `DUKCAPIL_MODE=http` dan isi `DUKCAPIL_URL`, `DUKCAPIL_USER`, `DUKCAPIL_PASSWORD`, `DUKCAPIL_IP`.
 
-Server selalu memverifikasi ulang NIK ke Dukcapil saat menyimpan, sehingga status "terverifikasi"
-dan data KTP tidak dapat dipalsukan dari browser.
+Server memverifikasi ulang NIK ke Dukcapil saat menyimpan lewat **Daftar Langsung**, sehingga status
+"terverifikasi" dan data KTP tidak dapat dipalsukan dari browser. Jalur **kiosk tidak memanggil Dukcapil**;
+data kiosk diverifikasi petugas terhadap KTP asli.
 
 ## Data wilayah
 

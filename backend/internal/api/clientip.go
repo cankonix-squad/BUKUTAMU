@@ -59,6 +59,19 @@ func IPDiizinkan(ip string, daftar []*net.IPNet) bool {
 	return false
 }
 
+// AdaTumpangTindih: true bila dua daftar jaringan beririsan. Blok CIDR selalu
+// bersarang atau terpisah, sehingga cukup memeriksa alamat dasar masing-masing.
+func AdaTumpangTindih(a, b []*net.IPNet) bool {
+	for _, x := range a {
+		for _, y := range b {
+			if x.Contains(y.IP) || y.Contains(x.IP) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (s *Server) trusted(ip net.IP) bool {
 	for _, n := range s.TrustedProxies {
 		if n.Contains(ip) {

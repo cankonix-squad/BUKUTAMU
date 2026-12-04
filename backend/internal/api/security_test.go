@@ -100,6 +100,21 @@ func TestParseIPList(t *testing.T) {
 	}
 }
 
+func TestAdaTumpangTindih(t *testing.T) {
+	proxy, _ := ParseIPList("172.18.0.0/16")
+	kioskDalam, _ := ParseIPList("172.18.5.10")
+	kioskLuar, _ := ParseIPList("10.10.1.50")
+	if !AdaTumpangTindih(proxy, kioskDalam) {
+		t.Fatal("IP kiosk di dalam subnet proxy harus terdeteksi")
+	}
+	if AdaTumpangTindih(proxy, kioskLuar) {
+		t.Fatal("IP kiosk di luar subnet proxy tidak boleh dianggap tumpang tindih")
+	}
+	if AdaTumpangTindih(nil, kioskDalam) {
+		t.Fatal("daftar proxy kosong tidak boleh tumpang tindih")
+	}
+}
+
 func TestSembunyikanDetail(t *testing.T) {
 	d := &store.KunjunganDetail{}
 	d.Tamu.NIK = "3273010101900001"

@@ -24,9 +24,9 @@ services:
       DATABASE_URL: postgres://bukutamu:${DB_PASSWORD:?required}@db:5432/bukutamu?sslmode=disable
       STORAGE_DIR: /data/foto
       CORS_ORIGIN: https://bukutamu.cankonix.com
-      # Hanya jaringan proxy Docker yang dipercaya. Jangan masukkan 10.0.0.0/8
-      # atau 192.168.0.0/16: klien bisa memalsukan IP di rentang itu lewat X-Forwarded-For.
-      TRUSTED_PROXIES: 127.0.0.1,172.16.0.0/12
+      # Isi TRUSTED_PROXIES di shared/.env dengan subnet proxy Docker yang sebenarnya
+      # (mis. 172.18.0.0/16). Jangan memakai rentang privat lebar yang bisa memuat IP kiosk.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,172.18.0.0/16}
       # Belum ada PKS Dukcapil: data tamu diisi manual. Menimpa nilai di shared/.env.
       DUKCAPIL_MODE: 'off'
     volumes:

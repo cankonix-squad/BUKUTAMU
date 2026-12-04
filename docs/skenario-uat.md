@@ -71,7 +71,7 @@ Lokasi: __________________  Tanggal: ____ / ____ / 20____
 | E2 | Sentuh **Panggil** | Waktu panggilan tercatat; aksi masuk Log Audit | | |
 | E3 | Sentuh **Verifikasi**, cocokkan dengan KTP asli, simpan | Data usulan masuk ke tabel tamu; label Terverifikasi muncul; aksi `verifikasi_tamu` tercatat | | |
 | E4 | Periksa NIK/No. HP/tanggal lahir di dialog verifikasi | Tampil tersamar; tombol **Lihat** membuka kolom dan mencatat `lihat_data` | | |
-| E5 | Ubah NIK di dialog verifikasi | NIK tidak dapat diubah (hanya baca) | | |
+| E5 | Ubah NIK di dialog verifikasi | NIK tidak dapat diubah (hanya baca); bila NIK salah, tolak lalu daftarkan ulang lewat Daftar Langsung | | |
 | E6 | Check-in sebelum verifikasi | Ditolak dengan pesan "belum diverifikasi" | | |
 | E7 | Check-in dengan nomor kartu | Status menjadi **Check-in**; tamu hilang dari Antrian | | |
 | E8 | Check-in dengan tap KTP | Cara check-in tercatat **tap**; UID tidak ditampilkan di UI | | |

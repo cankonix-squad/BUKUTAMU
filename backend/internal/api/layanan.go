@@ -88,8 +88,14 @@ func (s *Server) updatePengaturan(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "daftar IP terlalu panjang")
 		return
 	}
-	if _, err := ParseIPList(in.IPKioskIzin); err != nil {
+	daftar, err := ParseIPList(in.IPKioskIzin)
+	if err != nil {
 		writeErr(w, 400, "daftar IP kiosk tidak valid: "+err.Error())
+		return
+	}
+	if AdaTumpangTindih(daftar, s.TrustedProxies) {
+		writeErr(w, 400, "IP kiosk tidak boleh berada dalam rentang TRUSTED_PROXIES (proxy); "+
+			"persempit TRUSTED_PROXIES ke subnet proxy yang sebenarnya")
 		return
 	}
 	if err := s.Store.UpdatePengaturan(r.Context(), in); err != nil {

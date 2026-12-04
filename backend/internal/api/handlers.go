@@ -302,13 +302,16 @@ func (s *Server) simpanKunjungan(w http.ResponseWriter, r *http.Request, kiosk b
 		return
 	}
 
-	// Status verifikasi ditentukan server, bukan klien: cek ulang ke Dukcapil.
+	// Status verifikasi ditentukan server, bukan klien. Jalur kiosk tidak memanggil
+	// Dukcapil: identitas baru diverifikasi petugas terhadap KTP asli saat verifikasi.
 	t.Terverifikasi, t.SumberData = false, "manual"
-	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
-	if p, err := s.Dukcapil.CekNIK(ctx, t.NIK); err == nil {
-		applyDukcapil(t, p)
+	if !kiosk {
+		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		if p, err := s.Dukcapil.CekNIK(ctx, t.NIK); err == nil {
+			applyDukcapil(t, p)
+		}
+		cancel()
 	}
-	cancel()
 
 	var fotoPath *string
 	if f, hdr, err := r.FormFile("foto"); err == nil {

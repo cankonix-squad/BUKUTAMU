@@ -161,12 +161,11 @@ func (s *Store) VerifikasiKunjungan(ctx context.Context, id int64, oleh int, d D
 			return err
 		}
 	}
-	if usulan.SumberData == "" {
-		usulan.SumberData = "manual"
-	}
+	// Verifikasi kiosk adalah verifikasi KTP asli oleh petugas, bukan Dukcapil.
+	// Status Dukcapil lama pada tamu yang sudah ada tetap dipertahankan oleh UpsertTamu.
 	d.Tamu.NIK = nik
-	d.Tamu.Terverifikasi = usulan.Terverifikasi
-	d.Tamu.SumberData = usulan.SumberData
+	d.Tamu.Terverifikasi = false
+	d.Tamu.SumberData = "manual"
 	// NIK/HP/tanggal lahir yang masih tersamar tidak dikirim ulang oleh form;
 	// pakai nilai usulan yang tersimpan agar tidak menyimpan teks bertanda bintang.
 	if strings.Contains(d.Tamu.NoHP, "*") {
