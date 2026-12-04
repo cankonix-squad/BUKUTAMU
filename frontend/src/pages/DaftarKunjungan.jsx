@@ -206,11 +206,13 @@ export default function DaftarKunjungan() {
 
 function DialogDetail({ d, onTutup }) {
   const t = d.tamu || {}
+  const [terlihat, setTerlihat] = useState({})
+  const [err, setErr] = useState('')
   const baris = [
-    ['NIK', t.nik], ['Nama', t.nama], ['Tempat/Tanggal Lahir', [t.tempat_lahir, t.tanggal_lahir].filter(Boolean).join(', ')],
+    ['Nama', t.nama], ['Tempat Lahir', t.tempat_lahir],
     ['Jenis Kelamin', t.jenis_kelamin], ['Golongan Darah', t.golongan_darah], ['Agama', t.agama],
     ['Status Perkawinan', t.status_perkawinan], ['Pekerjaan', t.pekerjaan], ['Kewarganegaraan', t.kewarganegaraan],
-    ['No. HP', t.no_hp], ['Alamat', [t.alamat, t.rt && 'RT ' + t.rt, t.rw && 'RW ' + t.rw].filter(Boolean).join(', ')],
+    ['Alamat', [t.alamat, t.rt && 'RT ' + t.rt, t.rw && 'RW ' + t.rw].filter(Boolean).join(', ')],
     ['Kelurahan', t.kelurahan], ['Kecamatan', t.kecamatan], ['Kabupaten/Kota', t.kabupaten_kota], ['Provinsi', t.provinsi],
     ['Bidang Tujuan', d.nama_bidang], ['Pegawai yang Dituju', d.nama_pegawai], ['Keperluan', d.keperluan],
     ['Instansi/Asal', d.instansi_asal], ['Sumber', d.sumber === 'kiosk' ? 'Kiosk' : 'Meja'],
@@ -218,13 +220,39 @@ function DialogDetail({ d, onTutup }) {
     ['Waktu Daftar', waktu(d.waktu_daftar)], ['Waktu Verifikasi', waktu(d.waktu_verifikasi)],
     ['Waktu Check-in', waktu(d.waktu_checkin)], ['Waktu Check-out', waktu(d.waktu_checkout)],
   ]
+  const sensitif = [
+    ['nik', 'NIK', d.nik_masked],
+    ['no_hp', 'No. HP', d.no_hp_masked],
+    ['tanggal_lahir', 'Tanggal Lahir', d.tanggal_lahir_masked],
+  ]
+
+  async function buka(kolom) {
+    setErr('')
+    try {
+      const r = await api.lihatData(d.id, kolom)
+      setTerlihat((x) => ({ ...x, [kolom]: r.nilai || '–' }))
+    } catch (e) { setErr(e.message) }
+  }
+
   return (
     <div className="modal" role="dialog" aria-label="Detail kunjungan" onClick={onTutup}>
       <div className="card antrian-verif" onClick={(e) => e.stopPropagation()}>
         <h2>Detail Kunjungan</h2>
-        <p className="muted">Data lengkap hanya ditampilkan di sini dan setiap pembukaan tercatat di Log Audit.</p>
+        <p className="muted">NIK, No. HP, dan tanggal lahir tetap tersamar. Tombol <b>Lihat</b> membuka satu kolom dan tercatat di Log Audit.</p>
+        {err && <div className="alert error">{err}</div>}
         <table className="dk-table">
           <tbody>
+            {sensitif.map(([kolom, label, tersamar]) => (
+              <tr key={kolom}>
+                <th style={{ width: '35%' }}>{label}</th>
+                <td className="mono">
+                  {terlihat[kolom] || tersamar || '–'}
+                  {!terlihat[kolom] && (
+                    <button type="button" className="secondary small" style={{ marginLeft: 8 }} onClick={() => buka(kolom)}>Lihat</button>
+                  )}
+                </td>
+              </tr>
+            ))}
             {baris.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => (
               <tr key={k}><th style={{ width: '35%' }}>{k}</th><td>{v}</td></tr>
             ))}

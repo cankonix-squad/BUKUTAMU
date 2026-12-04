@@ -154,6 +154,7 @@ function DialogVerifikasi({ detail, onTutup, onSelesai }) {
   const [instansi, setInstansi] = useState(detail.instansi_asal || '')
   const [err, setErr] = useState('')
   const [sibuk, setSibuk] = useState(false)
+  const [terlihat, setTerlihat] = useState({})
   const wil = useWilayah(tamu.provinsi, tamu.kabupaten_kota, tamu.kecamatan)
 
   useEffect(() => { api.bidang().then(setBidang).catch(() => {}) }, [])
@@ -161,6 +162,18 @@ function DialogVerifikasi({ detail, onTutup, onSelesai }) {
     if (!bidangId) { setPegawai([]); return }
     api.pegawai(bidangId).then(setPegawai).catch(() => setPegawai([]))
   }, [bidangId])
+
+  async function buka(kolom) {
+    setErr('')
+    try {
+      const r = await api.lihatData(detail.id, kolom)
+      setTerlihat((x) => ({ ...x, [kolom]: r.nilai || '–' }))
+      // HP dan tanggal lahir yang dibuka boleh diedit; NIK tidak diubah.
+      if (kolom === 'no_hp' || kolom === 'tanggal_lahir') {
+        setTamu((t) => ({ ...t, [kolom]: r.nilai || '' }))
+      }
+    } catch (x) { setErr(x.message) }
+  }
 
   const saran = {
     tempat_lahir: wil.lahir, provinsi: wil.prov.map((w) => w.nama), kabupaten_kota: wil.kab.map((w) => w.nama),
@@ -187,8 +200,15 @@ function DialogVerifikasi({ detail, onTutup, onSelesai }) {
 
   const field = ([k, label, tipe, span]) => (
     <label key={k} className={`f s${span}`}>
-      <span className="f-lbl">{label}</span>
-      {Array.isArray(tipe) ? (
+      <span className="f-lbl">
+        {label}
+        {k === 'tanggal_lahir' && !terlihat.tanggal_lahir && (
+          <button type="button" className="secondary small" style={{ marginLeft: 8 }} onClick={() => buka('tanggal_lahir')}>Lihat</button>
+        )}
+      </span>
+      {k === 'tanggal_lahir' ? (
+        <input value={tamu[k]} onChange={set(k)} placeholder="YYYY-MM-DD" />
+      ) : Array.isArray(tipe) ? (
         <select value={tamu[k]} onChange={set(k)}>
           <option value="">Pilih…</option>
           {tipe.map((o) => <option key={o}>{o}</option>)}
@@ -205,10 +225,15 @@ function DialogVerifikasi({ detail, onTutup, onSelesai }) {
     <div className="modal" role="dialog" aria-label="Verifikasi tamu" onClick={onTutup}>
       <form className="card antrian-verif" onClick={(e) => e.stopPropagation()} onSubmit={simpan}>
         <h2>Verifikasi Tamu</h2>
-        <p className="muted">Cocokkan data dengan KTP asli. Data lengkap ini tercatat di Log Audit.</p>
+        <p className="muted">Cocokkan data dengan KTP asli. NIK, No. HP, dan tanggal lahir tersamar; tombol <b>Lihat</b> membuka nilainya dan tercatat di Log Audit.</p>
         {err && <div className="alert error">{err}</div>}
         <div className="g12">
-          <label className="f s6"><span className="f-lbl">NIK (tidak dapat diubah)</span><input className="nik" value={tamu.nik} readOnly /></label>
+          <label className="f s6">
+            <span className="f-lbl">NIK (tidak dapat diubah)
+              {!terlihat.nik && <button type="button" className="secondary small" style={{ marginLeft: 8 }} onClick={() => buka('nik')}>Lihat</button>}
+            </span>
+            <input className="nik" value={terlihat.nik || tamu.nik} readOnly />
+          </label>
           <label className="f s6"><span className="f-lbl">Keperluan</span><input value={keperluan} onChange={(e) => setKeperluan(e.target.value)} /></label>
           <label className="f s6"><span className="f-lbl">Bidang Tujuan</span>
             <select value={bidangId} onChange={(e) => setBidangId(e.target.value)}>
@@ -220,7 +245,12 @@ function DialogVerifikasi({ detail, onTutup, onSelesai }) {
               opsi={pegawai.map((p) => ({ nilai: p.nama, ket: p.jabatan }))} placeholder="Ketik nama pegawai" />
           </label>
           {identitasFields.map(field)}
-          <label className="f s3"><span className="f-lbl">No. HP</span><input type="tel" value={tamu.no_hp} onChange={set('no_hp')} /></label>
+          <label className="f s3">
+            <span className="f-lbl">No. HP
+              {!terlihat.no_hp && <button type="button" className="secondary small" style={{ marginLeft: 8 }} onClick={() => buka('no_hp')}>Lihat</button>}
+            </span>
+            <input type="tel" value={tamu.no_hp} onChange={set('no_hp')} />
+          </label>
           {alamatKTPFields.map(field)}
           <label className="f s12"><span className="f-lbl">Instansi/Asal</span><input value={instansi} onChange={(e) => setInstansi(e.target.value)} /></label>
         </div>

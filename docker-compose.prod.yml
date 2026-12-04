@@ -24,8 +24,9 @@ services:
       DATABASE_URL: postgres://bukutamu:${DB_PASSWORD:?required}@db:5432/bukutamu?sslmode=disable
       STORAGE_DIR: /data/foto
       CORS_ORIGIN: https://bukutamu.cankonix.com
-      # Traefik dan nginx berada di jaringan docker privat; IP klien asli diambil dari X-Forwarded-For
-      TRUSTED_PROXIES: 172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
+      # Hanya jaringan proxy Docker yang dipercaya. Jangan masukkan 10.0.0.0/8
+      # atau 192.168.0.0/16: klien bisa memalsukan IP di rentang itu lewat X-Forwarded-For.
+      TRUSTED_PROXIES: 127.0.0.1,172.16.0.0/12
       # Belum ada PKS Dukcapil: data tamu diisi manual. Menimpa nilai di shared/.env.
       DUKCAPIL_MODE: 'off'
     volumes:

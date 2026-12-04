@@ -87,6 +87,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/kunjungan", staf(http.HandlerFunc(s.listKunjungan)))
 	mux.Handle("POST /api/kunjungan", staf(http.HandlerFunc(s.createKunjungan)))
 	mux.Handle("GET /api/kunjungan/{id}", staf(http.HandlerFunc(s.detailKunjungan)))
+	mux.Handle("POST /api/kunjungan/{id}/lihat", staf(http.HandlerFunc(s.lihatData)))
 	mux.Handle("POST /api/kunjungan/{id}/checkin", staf(http.HandlerFunc(s.checkinKunjungan)))
 	mux.Handle("POST /api/kunjungan/{id}/keluar", staf(http.HandlerFunc(s.checkout)))
 	mux.Handle("GET /api/kunjungan/{id}/foto", staf(http.HandlerFunc(s.foto)))

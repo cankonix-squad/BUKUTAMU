@@ -45,6 +45,7 @@ export const api = {
   pegawai: (bidangId) => must(request(`/api/pegawai?bidang_id=${bidangId || 0}`)),
   kunjungan: (params) => must(request('/api/kunjungan?' + new URLSearchParams(params))),
   detailKunjungan: (id) => must(request(`/api/kunjungan/${id}`)),
+  lihatData: (id, kolom) => must(json('POST', `/api/kunjungan/${id}/lihat`, { kolom })),
   checkout: (id, data) => must(json('POST', `/api/kunjungan/${id}/keluar`, data)),
   checkin: (id, data) => must(json('POST', `/api/kunjungan/${id}/checkin`, data)),
   foto: (id) => must(request(`/api/kunjungan/${id}/foto`)),

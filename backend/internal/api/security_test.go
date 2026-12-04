@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dsdabm-bandung/buku-tamu/backend/internal/auth"
+	"github.com/dsdabm-bandung/buku-tamu/backend/internal/store"
 )
 
 func TestLoginLimiter(t *testing.T) {
@@ -66,6 +67,20 @@ func TestClientIP(t *testing.T) {
 	}
 }
 
+func TestClientIPAllTrustedHops(t *testing.T) {
+	proxies, err := ParseTrustedProxies("127.0.0.1,172.16.0.0/12")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{TrustedProxies: proxies}
+	r := httptest.NewRequest("GET", "/", nil)
+	r.RemoteAddr = "127.0.0.1:1234"
+	r.Header.Set("X-Forwarded-For", "172.18.0.9, 172.18.0.2")
+	if got := s.clientIP(r); got != "127.0.0.1" {
+		t.Fatalf("rantai yang seluruhnya proxy harus mengembalikan peer, dapat %s", got)
+	}
+}
+
 func TestParseIPList(t *testing.T) {
 	daftar, err := ParseIPList("192.168.1.10\n10.0.0.0/8, ::1")
 	if err != nil {
@@ -82,6 +97,24 @@ func TestParseIPList(t *testing.T) {
 	}
 	if _, err := ParseIPList("bukan-ip"); err == nil {
 		t.Fatal("IP tidak valid harus error")
+	}
+}
+
+func TestSembunyikanDetail(t *testing.T) {
+	d := &store.KunjunganDetail{}
+	d.Tamu.NIK = "3273010101900001"
+	d.Tamu.NoHP = "08123456789"
+	d.Tamu.TanggalLahir = "1990-01-15"
+	d.Tamu.Nama = "BUDI SANTOSO"
+	d.NIKMasked = "3273********0001"
+	d.NoHPMasked = "0812****789"
+	d.TanggalLahirMask = "**-**-1990"
+	sembunyikanDetail(d)
+	if d.Tamu.NIK != d.NIKMasked || d.Tamu.NoHP != d.NoHPMasked || d.Tamu.TanggalLahir != d.TanggalLahirMask {
+		t.Fatal("detail harus mengirim NIK, HP, dan tanggal lahir tersamar")
+	}
+	if d.Tamu.Nama != "BUDI SANTOSO" {
+		t.Fatal("kolom yang tidak sensitif tidak boleh berubah")
 	}
 }
 
@@ -117,6 +150,7 @@ func TestRoleGuards(t *testing.T) {
 	}{
 		{"GET", "/api/kunjungan", "", http.StatusUnauthorized},
 		{"GET", "/api/kunjungan", "kiosk", http.StatusForbidden},
+		{"POST", "/api/kunjungan/1/lihat", "kiosk", http.StatusForbidden},
 		{"GET", "/api/nik/3273010101900001", "kiosk", http.StatusForbidden},
 		{"GET", "/api/audit", "kiosk", http.StatusForbidden},
 		{"GET", "/api/pengguna", "kiosk", http.StatusForbidden},

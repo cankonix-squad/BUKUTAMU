@@ -118,7 +118,8 @@ docs/                    panduan pengguna, instalasi/backup, skenario UAT
 | POST | /api/antrian/{id}/panggil, /verifikasi, /tolak, /batal | admin, resepsionis |
 | POST | /api/kunjungan (multipart) — Daftar Langsung | admin, resepsionis |
 | GET | /api/kunjungan?dari=&sampai=&bidang_id=&status= | admin, resepsionis |
-| GET | /api/kunjungan/{id} — detail penuh, tercatat audit | admin, resepsionis |
+| GET | /api/kunjungan/{id} — detail dengan NIK/HP/tanggal lahir tersamar | admin, resepsionis |
+| POST | /api/kunjungan/{id}/lihat — buka satu kolom sensitif, tercatat audit | admin, resepsionis |
 | POST | /api/kunjungan/{id}/checkin, /keluar | admin, resepsionis |
 | POST | /api/tap/checkin, /api/tap/checkout | admin, resepsionis |
 | GET | /api/kunjungan/{id}/foto | admin, resepsionis |
@@ -137,18 +138,31 @@ docs/                    panduan pengguna, instalasi/backup, skenario UAT
 |---|---|
 | `admin` | Semua staf + pengguna, bidang/pegawai, pengaturan layanan, log audit, identitas Dinas |
 | `resepsionis` | Kiosk siaga, Daftar Langsung, Antrian, Daftar Kunjungan, check-in/out |
-| `kiosk` | Hanya layar persetujuan dan form mandiri; tanpa riwayat tamu, data Dukcapil, atau foto |
+| `kiosk` | Hanya layar siaga, persetujuan, dan form mandiri; tanpa riwayat tamu, data Dukcapil, atau foto |
 
 Admin mengatur di **Admin › Pengaturan Layanan**:
 
-- **Jam tutup layanan** (bawaan `16:00` WIB). Kunjungan `Menunggu` menjadi `Kedaluwarsa` setelah jam ini.
+- **Jam tutup layanan** (bawaan `16:00` WIB). Setelah jam ini kiosk menolak pendaftaran baru dan
+  kunjungan `Menunggu` hari itu menjadi `Kedaluwarsa`. Sisa antrian dari hari sebelumnya dibersihkan
+  mulai pagi berikutnya, tanpa menunggu jam tutup.
 - **Batas diam kiosk** (bawaan 60 detik) dan **batas diam form resepsionis** (bawaan 120 detik).
 - **IP/CIDR yang diizinkan untuk akun kiosk** (kosong = tidak dibatasi). Daftar dicek saat login dan
   pada setiap request kiosk. Isi IP publik/NAT kiosk bila aplikasi diakses lewat internet; jika kosong,
   siapa pun yang memiliki password kiosk dapat membukanya dari mana saja.
 
+> **Penting untuk pembatasan IP:** aplikasi mengambil IP klien dari `X-Forwarded-For` dengan membaca
+> dari kanan dan berhenti di hop pertama yang tidak ada di `TRUSTED_PROXIES`. Ini hanya menjadi batas
+> keamanan bila Traefik/nginx menambahkan IP klien asli ke ujung kanan header. Pastikan konfigurasi
+> `forwardedHeaders` Traefik tidak meneruskan `X-Forwarded-For` kiriman klien apa adanya. Di produksi,
+> `TRUSTED_PROXIES` hanya berisi jaringan proxy (`172.16.0.0/12` dan loopback), bukan seluruh rentang IP
+> privat. Sesuaikan CIDR tersebut bila jaringan Docker/Traefik di server memakai rentang lain.
+
 Akun kiosk dibuat dari tab yang sama (atau tab **Pengguna** dengan peran Kiosk). Satu akun kiosk dapat
 dipakai di beberapa perangkat, tetapi sebaiknya satu akun per lokasi agar pembatasan IP jelas.
+
+Data yang diisi tamu di kiosk disimpan sebagai **usulan pada kunjungan** (`nik_usulan_enc`, `data_usulan`),
+bukan langsung ke tabel `tamu`. Tabel `tamu` baru dibuat/diperbarui setelah petugas memverifikasi KTP asli,
+sehingga orang di kiosk tidak dapat menimpa data tamu yang sudah tersimpan.
 
 UID chip KTP-el tidak disimpan dalam bentuk asli: server menyimpan HMAC-SHA256 untuk pencocokan tap.
 Fitur tap selalu menyediakan jalan keluar manual (nomor kartu atau cari nama) bila UID tidak terbaca
@@ -220,10 +234,12 @@ Build untuk kiosk: `scripts/build-ktp-agent.sh`. Cara pasang ada di [panduan ins
 ## Pelindungan data pribadi (UU No. 27/2022)
 
 - NIK disimpan terenkripsi AES-256-GCM; pencarian memakai HMAC sehingga NIK asli tidak tersimpan polos.
-- NIK, No. HP, dan tanggal lahir ditampilkan tersamar di daftar (`3273********0001`, `0812****789`, `**-**-1990`).
-  Data lengkap hanya dibuka lewat detail/verifikasi, dan setiap pembukaan dicatat sebagai `lihat_detail`.
+- NIK, No. HP, dan tanggal lahir ditampilkan tersamar di daftar dan detail (`3273********0001`,
+  `0812****789`, `**-**-1990`). Di detail, tombol **Lihat** per kolom membuka nilai penuh; setiap
+  pembukaan dicatat sebagai `lihat_data`. Membuka detail sendiri dicatat sebagai `lihat_detail`.
 - UID chip KTP-el disimpan sebagai HMAC (bukan teks asli); password bcrypt; JWT HS256.
-- Persetujuan tamu wajib dicentang sebelum data disimpan. Di kiosk, persetujuan menjadi layar pertama.
+- Persetujuan tamu wajib dicentang sebelum data disimpan. Di kiosk, layar siaga adalah layar pertama,
+  lalu persetujuan, baru form.
 - Kiosk tidak menerima data tamu dari server: mengetik NIK tidak mengisi otomatis, dan endpoint kiosk
   hanya mengembalikan nomor kunjungan.
 - Akses hanya untuk pengguna login, dibatasi per peran; setiap cek NIK, pencatatan, verifikasi, check-in/out,
@@ -246,7 +262,8 @@ Build untuk kiosk: `scripts/build-ktp-agent.sh`. Cara pasang ada di [panduan ins
 Push atau merge ke `main` otomatis menjalankan GitHub Actions **CI and Production**.
 Pull request hanya menjalankan pemeriksaan; deploy manual tersedia melalui **Run workflow** pada branch `main`.
 
-1. CI menjalankan `go test`, `go vet`, lint frontend, dan build frontend.
+1. CI menjalankan `go test` (termasuk test integrasi store dengan PostgreSQL sementara),
+   `go vet`, lint frontend, dan build frontend.
 2. Runner membangun dua Docker image dengan tag SHA commit, lalu mengirim release melalui SSH yang memverifikasi host key.
 3. VPS menyimpan release di `/root/cankonix-node/apps/bukutamu/releases/<SHA>`, membuat dump database sebelum update, lalu menjalankan Compose produksi.
 4. Deploy dianggap berhasil setelah container sehat dan HTTPS `/api/health` serta halaman utama merespons sukses.

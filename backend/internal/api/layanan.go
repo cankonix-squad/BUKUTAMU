@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,6 +20,20 @@ var statusValid = map[string]bool{
 
 func awalHariWIB(t time.Time) time.Time { return waktu.AwalHari(t) }
 
+// layananTutup: true bila waktu sekarang sudah melewati jam tutup layanan pada hari ini (WIB).
+func (s *Server) layananTutup(ctx context.Context) (bool, error) {
+	p, err := s.Store.Pengaturan(ctx)
+	if err != nil {
+		return false, err
+	}
+	now := time.Now()
+	tutup, err := waktu.JamHariIni(now, p.JamTutup)
+	if err != nil {
+		return false, err
+	}
+	return !now.Before(tutup), nil
+}
+
 // pengaturanUmum hanya memuat nilai yang dibutuhkan form; daftar IP kiosk tetap rahasia.
 func (s *Server) pengaturanUmum(w http.ResponseWriter, r *http.Request) {
 	p, err := s.Store.Pengaturan(r.Context())
@@ -26,8 +41,14 @@ func (s *Server) pengaturanUmum(w http.ResponseWriter, r *http.Request) {
 		internalErr(w, err)
 		return
 	}
+	tutup := false
+	now := time.Now()
+	if jt, err := waktu.JamHariIni(now, p.JamTutup); err == nil {
+		tutup = !now.Before(jt)
+	}
 	writeJSON(w, 200, map[string]any{
 		"jam_tutup":            p.JamTutup,
+		"tutup":                tutup,
 		"batas_diam_kiosk_dtk": p.BatasDiamKioskDtk,
 		"batas_diam_form_dtk":  p.BatasDiamFormDtk,
 	})

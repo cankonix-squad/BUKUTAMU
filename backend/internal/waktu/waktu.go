@@ -21,3 +21,17 @@ func JamHariIni(t time.Time, jam string) (time.Time, error) {
 	n := t.In(WIB)
 	return time.Date(n.Year(), n.Month(), n.Day(), d.Hour(), d.Minute(), 0, 0, WIB), nil
 }
+
+// BatasKedaluwarsa menentukan batas waktu bagi kunjungan menunggu:
+//   - sebelum jam tutup: awal hari ini, sehingga sisa hari sebelumnya dibersihkan;
+//   - setelah jam tutup: waktu sekarang, sehingga seluruh antrian hari ini ikut ditutup.
+func BatasKedaluwarsa(t time.Time, jamTutup string) (time.Time, error) {
+	tutup, err := JamHariIni(t, jamTutup)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if t.Before(tutup) {
+		return AwalHari(t), nil
+	}
+	return t, nil
+}

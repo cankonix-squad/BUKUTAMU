@@ -81,7 +81,9 @@ func (s *Server) clientIP(r *http.Request) string {
 	if remote == nil || !s.trusted(remote) {
 		return host
 	}
+	peer := host
 	hops := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+	ditemukan := false
 	for i := len(hops) - 1; i >= 0; i-- {
 		ip := net.ParseIP(strings.TrimSpace(hops[i]))
 		if ip == nil {
@@ -91,6 +93,13 @@ func (s *Server) clientIP(r *http.Request) string {
 			return ip.String()
 		}
 		host = ip.String()
+		ditemukan = true
+	}
+	if ditemukan {
+		// Seluruh hop tepercaya. Jangan memakai header yang tidak memuat IP klien
+		// yang bisa dibedakan dari proxy: kembalikan peer langsung agar IP palsu
+		// di dalam rentang proxy tidak diterima sebagai klien.
+		return peer
 	}
 	return host
 }

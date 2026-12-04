@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -223,8 +224,10 @@ func (s *Store) UpsertTamu(ctx context.Context, tx pgx.Tx, t *Tamu) (int64, erro
 			kelurahan=EXCLUDED.kelurahan, kecamatan=EXCLUDED.kecamatan, kabupaten_kota=EXCLUDED.kabupaten_kota,
 			provinsi=EXCLUDED.provinsi, agama=EXCLUDED.agama, status_perkawinan=EXCLUDED.status_perkawinan,
 			pekerjaan=EXCLUDED.pekerjaan, kewarganegaraan=EXCLUDED.kewarganegaraan, no_hp=EXCLUDED.no_hp,
-			terverifikasi=EXCLUDED.terverifikasi, sumber_data=EXCLUDED.sumber_data,
-			diverifikasi_pada=COALESCE(EXCLUDED.diverifikasi_pada, tamu.diverifikasi_pada),
+			terverifikasi = tamu.terverifikasi OR EXCLUDED.terverifikasi,
+			sumber_data = CASE WHEN tamu.terverifikasi THEN tamu.sumber_data ELSE EXCLUDED.sumber_data END,
+			diverifikasi_pada = CASE WHEN tamu.terverifikasi THEN tamu.diverifikasi_pada
+				ELSE COALESCE(EXCLUDED.diverifikasi_pada, tamu.diverifikasi_pada) END,
 			diperbarui_pada=now()
 		RETURNING id`,
 		s.NIK.Hash(t.NIK), enc, t.Nama, t.TempatLahir, nullDate(t.TanggalLahir), t.JenisKelamin, t.GolonganDarah,
@@ -317,6 +320,34 @@ func (s *Store) CreateKunjungan(ctx context.Context, t *Tamu, k KunjunganBaru) (
 	return id, tx.Commit(ctx)
 }
 
+// CreateKunjunganKiosk menyimpan kunjungan mandiri tanpa menyentuh tabel tamu.
+// Data identitas disimpan sebagai usulan pada kunjungan, lalu dipromosikan ke
+// tabel tamu hanya setelah petugas memverifikasi KTP asli.
+func (s *Store) CreateKunjunganKiosk(ctx context.Context, t *Tamu, k KunjunganBaru) (int64, error) {
+	enc, err := s.NIK.Encrypt(t.NIK)
+	if err != nil {
+		return 0, err
+	}
+	usulan := *t
+	usulan.NIK, usulan.NIKMasked = "", ""
+	data, err := json.Marshal(usulan)
+	if err != nil {
+		return 0, err
+	}
+	if k.WaktuDaftar.IsZero() {
+		k.WaktuDaftar = time.Now()
+	}
+	var id int64
+	err = s.DB.QueryRow(ctx, `INSERT INTO kunjungan
+		(bidang_id, pegawai_id, pegawai_tujuan, keperluan, instansi_asal, foto_path, persetujuan_pdp, dicatat_oleh,
+		 status, sumber, waktu_daftar, kartu_uid_hash, nik_usulan_enc, data_usulan, waktu_masuk)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'menunggu','kiosk',$9,$10,$11,$12::jsonb,$9)
+		RETURNING id`,
+		k.BidangID, k.PegawaiID, k.PegawaiTujuan, k.Keperluan, k.InstansiAsal, k.FotoPath, k.PersetujuanPDP,
+		k.DicatatOleh, k.WaktuDaftar, k.KartuUIDHash, enc, string(data)).Scan(&id)
+	return id, err
+}
+
 type FilterKunjungan struct {
 	Dari, Sampai time.Time
 	BidangID     int
@@ -331,14 +362,19 @@ func (s *Store) ListKunjungan(ctx context.Context, f FilterKunjungan) ([]Kunjung
 		order = "ORDER BY k.waktu_daftar ASC"
 	}
 	rows, err := s.DB.Query(ctx, `
-		SELECT k.id, k.tamu_id, t.nama, t.nik_enc, t.terverifikasi, COALESCE(t.no_hp,''), t.tanggal_lahir,
+		SELECT k.id, COALESCE(k.tamu_id, 0),
+		       COALESCE(t.nama, k.data_usulan->>'nama', ''),
+		       COALESCE(t.nik_enc, k.nik_usulan_enc),
+		       COALESCE(t.terverifikasi, (k.data_usulan->>'terverifikasi')::boolean, false),
+		       COALESCE(t.no_hp, k.data_usulan->>'no_hp', ''),
+		       COALESCE(t.tanggal_lahir, NULLIF(k.data_usulan->>'tanggal_lahir','')::date),
 		       k.bidang_id, b.nama, k.pegawai_id, COALESCE(p.nama, k.pegawai_tujuan),
 		       k.keperluan, k.instansi_asal, k.foto_path IS NOT NULL,
 		       k.status, k.sumber, k.cara_checkin, k.nomor_kartu,
 		       k.waktu_daftar, k.waktu_checkin, k.waktu_checkout, k.waktu_verifikasi, k.dipanggil_pada,
 		       k.waktu_masuk, k.waktu_keluar
 		FROM kunjungan k
-		JOIN tamu t ON t.id = k.tamu_id
+		LEFT JOIN tamu t ON t.id = k.tamu_id
 		JOIN bidang b ON b.id = k.bidang_id
 		LEFT JOIN pegawai p ON p.id = k.pegawai_id
 		WHERE k.waktu_daftar >= $1 AND k.waktu_daftar < $2

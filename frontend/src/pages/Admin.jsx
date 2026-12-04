@@ -392,7 +392,7 @@ function TabPegawai() {
 const LABEL_AKSI = {
   login: 'Login', login_gagal: 'Login gagal', login_diblokir: 'Login diblokir', login_ditolak_ip: 'Login kiosk ditolak (IP)',
   logout: 'Logout', cek_nik: 'Cek NIK', catat_kunjungan: 'Catat kunjungan', checkout: 'Check-out', checkin: 'Check-in',
-  lihat_foto: 'Lihat foto', lihat_detail: 'Lihat detail', panggil_antrian: 'Panggil antrian',
+  lihat_foto: 'Lihat foto', lihat_detail: 'Lihat detail', lihat_data: 'Lihat data sensitif', panggil_antrian: 'Panggil antrian',
   verifikasi_tamu: 'Verifikasi tamu', ditolak_kunjungan: 'Tolak kunjungan', batal_kunjungan: 'Batalkan kunjungan',
   kedaluwarsa: 'Antrian kedaluwarsa', ubah_pengaturan: 'Ubah pengaturan layanan',
   tambah_pengguna: 'Tambah pengguna', ubah_pengguna: 'Ubah pengguna', reset_password: 'Reset password',

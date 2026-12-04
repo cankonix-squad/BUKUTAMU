@@ -24,7 +24,7 @@ const I = {
 export default function Kiosk() {
   const idt = useIdentitas()
   const nav = useNavigate()
-  const [layar, setLayar] = useState('persetujuan')
+  const [layar, setLayar] = useState('siaga')
   const [setuju, setSetuju] = useState(false)
   const [tamu, setTamu] = useState(kosong)
   const [bidang, setBidang] = useState([])
@@ -43,6 +43,8 @@ export default function Kiosk() {
   const [pesan, setPesan] = useState(null)
   const [hasil, setHasil] = useState(null)
   const [batasDiam, setBatasDiam] = useState(60)
+  const [jamTutup, setJamTutup] = useState('16:00')
+  const [tutup, setTutup] = useState(false)
   const [hitung, setHitung] = useState(null)
   const diamRef = useRef(null)
 
@@ -59,7 +61,18 @@ export default function Kiosk() {
 
   useEffect(() => { agenKTP.status().then(setAgen) }, [])
   useEffect(() => {
-    api.pengaturanUmum().then((p) => { if (p.batas_diam_kiosk_dtk >= 15) setBatasDiam(p.batas_diam_kiosk_dtk) }).catch(() => {})
+    let aktif = true
+    const cek = () => api.pengaturanUmum()
+      .then((p) => {
+        if (!aktif) return
+        if (p.batas_diam_kiosk_dtk >= 15) setBatasDiam(p.batas_diam_kiosk_dtk)
+        if (p.jam_tutup) setJamTutup(p.jam_tutup)
+        setTutup(Boolean(p.tutup))
+      })
+      .catch(() => {})
+    cek()
+    const t = setInterval(cek, 30000)
+    return () => { aktif = false; clearInterval(t) }
   }, [])
   useEffect(() => { api.bidang().then(setBidang).catch((e) => setPesan({ tipe: 'error', teks: e.message })) }, [])
   useEffect(() => {
@@ -68,12 +81,16 @@ export default function Kiosk() {
   }, [bidangId])
 
   const keAwal = useCallback(() => {
-    setLayar('persetujuan'); setSetuju(false); setTamu(kosong); setBidangId(''); setPegawaiNama('')
+    setLayar('siaga'); setSetuju(false); setTamu(kosong); setBidangId(''); setPegawaiNama('')
     setKeperluan(''); setInstansi(''); setFoto(null); setUid(''); setScan(false); setPesan(null)
     setHasil(null); setHitung(null); setKameraKey((k) => k + 1)
     clearTimeout(diamRef.current)
     window.scrollTo(0, 0)
   }, [])
+
+  useEffect(() => {
+    if (tutup && layar !== 'siaga' && layar !== 'selesai') keAwal()
+  }, [tutup, layar, keAwal])
 
   // Hitung waktu diam kiosk: peringatan muncul PERINGATAN_DTK detik sebelum kembali ke layar persetujuan.
   useEffect(() => {
@@ -133,6 +150,7 @@ export default function Kiosk() {
 
   async function simpan(e) {
     e.preventDefault()
+    if (tutup) { setPesan({ tipe: 'error', teks: 'Layanan buku tamu sudah tutup. Silakan datang kembali pada jam layanan.' }); return }
     if (!foto) { setPesan({ tipe: 'error', teks: 'Foto tamu wajib diambil' }); return }
     if (!/^\d{16}$/.test(tamu.nik)) { setPesan({ tipe: 'error', teks: 'NIK harus 16 digit angka' }); return }
     if (!tamu.nama.trim()) { setPesan({ tipe: 'error', teks: 'Nama wajib diisi' }); return }
@@ -176,6 +194,30 @@ export default function Kiosk() {
     </label>
   )
 
+  if (layar === 'siaga') {
+    return (
+      <div className="kiosk kiosk-pusat">
+        <img className="kiosk-logo" src={idt.logo} onError={logoGagal} alt="" />
+        <p className="kiosk-instansi">{idt.lengkap}</p>
+        {tutup ? (
+          <>
+            <h1>Layanan Buku Tamu Sudah Tutup</h1>
+            <p className="kiosk-sub">Jam layanan berakhir pukul {jamTutup} WIB. Silakan datang kembali pada jam layanan berikutnya.</p>
+          </>
+        ) : (
+          <>
+            <h1>Selamat Datang</h1>
+            <p className="kiosk-sub">Sentuh tombol di bawah untuk mencatat kunjungan Anda. Petugas akan memanggil setelah data terkirim.</p>
+            <button type="button" className="kiosk-mulai" onClick={() => setLayar('persetujuan')}>Mulai</button>
+          </>
+        )}
+        <button type="button" className="kiosk-keluar" onClick={async () => { await api.logout(); session.clear(); nav('/login') }}>
+          Keluar
+        </button>
+      </div>
+    )
+  }
+
   if (layar === 'persetujuan') {
     return (
       <div className="kiosk kiosk-pusat">
@@ -194,9 +236,12 @@ export default function Kiosk() {
             <input type="checkbox" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} />
             <span>Saya telah membaca dan menyetujui pernyataan di atas.</span>
           </label>
-          <button type="button" className="kiosk-mulai" disabled={!setuju} onClick={() => setLayar('form')}>
-            Setuju dan Mulai
-          </button>
+          <div className="row" style={{ marginTop: 16 }}>
+            <button type="button" className="secondary kiosk-mulai" onClick={() => setLayar('siaga')}>Kembali</button>
+            <button type="button" className="kiosk-mulai" disabled={!setuju} onClick={() => setLayar('form')}>
+              Setuju dan Mulai
+            </button>
+          </div>
         </section>
         <button type="button" className="kiosk-keluar" onClick={async () => { await api.logout(); session.clear(); nav('/login') }}>
           Keluar

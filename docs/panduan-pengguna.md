@@ -70,16 +70,22 @@ Minta tamu menghadap kamera, lalu sentuh **Ambil Foto**. Sentuh **Ambil Ulang** 
 Akun berperan **kiosk** hanya bisa membuka layar persetujuan dan form mandiri. Riwayat tamu, data Dukcapil,
 dan foto tamu tidak dapat diakses dari akun ini.
 
-1. Layar pertama adalah **persetujuan pemrosesan data pribadi**. Tamu mencentang persetujuan lalu
+1. Layar pertama adalah **layar siaga** ("Selamat Datang"). Tamu menyentuh **Mulai**.
+2. Layar berikutnya adalah **persetujuan pemrosesan data pribadi**. Tamu mencentang persetujuan lalu
    menyentuh **Setuju dan Mulai**.
-2. Identitas: **Foto KTP** adalah cara utama (tombol paling besar). **Tap KTP** tersedia; bila data chip
+3. Identitas: **Foto KTP** adalah cara utama (tombol paling besar). **Tap KTP** tersedia; bila data chip
    belum bisa dibaca, tamu diarahkan memakai Foto KTP atau mengisi manual.
    Mengetik NIK **tidak** mengambil data dari server.
-3. Tamu memilih bidang/pegawai, mengisi keperluan, dan mengambil foto.
-4. Setelah **Kirim Data Kunjungan**, tampil "Silakan menunggu panggilan resepsionis". Layar kembali ke
+4. Tamu memilih bidang/pegawai, mengisi keperluan, dan mengambil foto.
+5. Setelah **Kirim Data Kunjungan**, tampil "Silakan menunggu panggilan resepsionis". Layar kembali ke
    awal otomatis.
-5. Bila layar tidak disentuh selama batas diam kiosk (bawaan 60 detik), muncul peringatan 10 detik;
-   bila tidak dilanjutkan, data dikosongkan dan layar kembali ke persetujuan.
+6. Bila layar tidak disentuh selama batas diam kiosk (bawaan 60 detik), muncul peringatan 10 detik;
+   bila tidak dilanjutkan, data dikosongkan dan layar kembali ke siaga.
+7. Setelah jam tutup layanan, kiosk menampilkan "Layanan Buku Tamu Sudah Tutup" dan menolak
+   pendaftaran baru.
+
+Data dari kiosk **belum masuk ke data tamu** sampai resepsionis memverifikasi KTP asli. Data itu
+disimpan sebagai usulan pada kunjungan, sehingga tidak dapat menimpa data tamu yang sudah ada.
 
 Kunjungan dari kiosk masuk **Antrian** dengan status **Menunggu**.
 
@@ -88,8 +94,10 @@ Kunjungan dari kiosk masuk **Antrian** dengan status **Menunggu**.
 Menu **Antrian** menampilkan tamu kiosk yang menunggu, diperbarui otomatis setiap 10 detik.
 
 1. **Panggil** mencatat waktu panggilan dan tercatat di log audit.
-2. **Verifikasi** membuka data lengkap (NIK, No. HP, tanggal lahir). Cocokkan dengan **KTP asli**,
-   koreksi data bila perlu, lalu **Simpan Verifikasi**. Tindakan ini tercatat di log audit.
+2. **Verifikasi** membuka data usulan kiosk. NIK, No. HP, dan tanggal lahir tampil tersamar; sentuh
+   **Lihat** pada kolom yang perlu dibuka (aksi ini tercatat di log audit). Cocokkan dengan **KTP asli**,
+   koreksi data bila perlu, lalu **Simpan Verifikasi**. Setelah disimpan, data usulan baru masuk ke
+   tabel tamu.
    NIK tidak dapat diubah; bila NIK salah, tolak kunjungan lalu daftarkan ulang lewat **Daftar Langsung**.
 3. **Check-in** tersedia setelah verifikasi. Isi nomor kartu visitor atau sentuh **Tap KTP**,
    lalu **Check-in**.
@@ -106,8 +114,9 @@ Menu **Daftar Kunjungan**.
 
 - Ringkasan menampilkan total kunjungan, menunggu, masih di lokasi (check-in), dan sudah check-out.
 - Filter **Dari**/**Sampai**, **Bidang**, **Status**, dan pencarian nama/NIK tersamar/nomor kartu.
-- Kolom NIK, No. HP, dan tanggal lahir selalu tersamar. Data lengkap hanya lewat **Detail**, dan setiap
-  pembukaan detail tercatat di log audit.
+- Kolom NIK, No. HP, dan tanggal lahir selalu tersamar. **Detail** juga menampilkan nilai tersamar;
+  tombol **Lihat** per kolom membuka nilai penuh dan tercatat di log audit.
+- **Detail** menampilkan seluruh data kunjungan; setiap pembukaan detail tercatat `lihat_detail`.
 - **Check-out** manual: sentuh tombol pada baris tamu yang masih check-in.
 - **Check-out tap**: sentuh **Tap KTP untuk Check-out**, lalu tempelkan KTP. Bila UID tidak cocok,
   gunakan nomor kartu atau cari nama.
@@ -145,5 +154,7 @@ Hanya akun berperan **admin** yang melihat menu ini.
 | Tap KTP tidak menemukan tamu | UID tidak terbaca/berbeda. Gunakan nomor kartu visitor atau cari nama di Daftar Kunjungan |
 | "Nomor kartu masih dipakai" | Kartu masih terpasang pada kunjungan yang belum check-out. Check-out kunjungan itu atau pakai kartu lain |
 | Login kiosk ditolak | Alamat IP perangkat tidak ada di daftar IP kiosk. Minta admin menambahkan IP tersebut |
+| Kiosk menampilkan "Layanan Buku Tamu Sudah Tutup" | Waktu sudah melewati jam tutup layanan. Ubah jam tutup di Pengaturan Layanan bila perlu |
+| Data kiosk tidak langsung muncul di data tamu | Normal: data kiosk masih berupa usulan sampai resepsionis memverifikasi KTP asli |
 | "Sesi berakhir" | Login ulang. Penyebabnya bisa browser ditutup, logout di perangkat lain, atau perubahan akun oleh admin |
 | Login diblokir | Tunggu 15 menit, atau minta admin mereset password |

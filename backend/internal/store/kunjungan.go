@@ -3,7 +3,9 @@ package store
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -22,19 +24,34 @@ func (s *Store) KunjunganDetail(ctx context.Context, id int64) (*KunjunganDetail
 	var tgl *time.Time
 	var nik string
 	err := s.DB.QueryRow(ctx, `
-		SELECT k.id, k.tamu_id, t.nama, t.nik_enc, t.terverifikasi, COALESCE(t.no_hp,''), t.tanggal_lahir,
+		SELECT k.id, COALESCE(k.tamu_id, 0),
+		       COALESCE(t.nama, k.data_usulan->>'nama', ''),
+		       COALESCE(t.nik_enc, k.nik_usulan_enc),
+		       COALESCE(t.terverifikasi, (k.data_usulan->>'terverifikasi')::boolean, false),
+		       COALESCE(t.no_hp, k.data_usulan->>'no_hp', ''),
+		       COALESCE(t.tanggal_lahir, NULLIF(k.data_usulan->>'tanggal_lahir','')::date),
 		       k.bidang_id, b.nama, k.pegawai_id, COALESCE(p.nama, k.pegawai_tujuan),
 		       k.keperluan, k.instansi_asal, k.foto_path IS NOT NULL,
 		       k.status, k.sumber, k.cara_checkin, k.nomor_kartu,
 		       k.waktu_daftar, k.waktu_checkin, k.waktu_checkout, k.waktu_verifikasi, k.dipanggil_pada,
 		       k.waktu_masuk, k.waktu_keluar,
-		       COALESCE(t.tempat_lahir,''), COALESCE(t.jenis_kelamin,''), COALESCE(t.golongan_darah,''),
-		       COALESCE(t.alamat,''), COALESCE(t.rt,''), COALESCE(t.rw,''), COALESCE(t.kelurahan,''),
-		       COALESCE(t.kecamatan,''), COALESCE(t.kabupaten_kota,''), COALESCE(t.provinsi,''),
-		       COALESCE(t.agama,''), COALESCE(t.status_perkawinan,''), COALESCE(t.pekerjaan,''),
-		       COALESCE(t.kewarganegaraan,''), t.sumber_data
+		       COALESCE(t.tempat_lahir, k.data_usulan->>'tempat_lahir', ''),
+		       COALESCE(t.jenis_kelamin, k.data_usulan->>'jenis_kelamin', ''),
+		       COALESCE(t.golongan_darah, k.data_usulan->>'golongan_darah', ''),
+		       COALESCE(t.alamat, k.data_usulan->>'alamat', ''),
+		       COALESCE(t.rt, k.data_usulan->>'rt', ''),
+		       COALESCE(t.rw, k.data_usulan->>'rw', ''),
+		       COALESCE(t.kelurahan, k.data_usulan->>'kelurahan', ''),
+		       COALESCE(t.kecamatan, k.data_usulan->>'kecamatan', ''),
+		       COALESCE(t.kabupaten_kota, k.data_usulan->>'kabupaten_kota', ''),
+		       COALESCE(t.provinsi, k.data_usulan->>'provinsi', ''),
+		       COALESCE(t.agama, k.data_usulan->>'agama', ''),
+		       COALESCE(t.status_perkawinan, k.data_usulan->>'status_perkawinan', ''),
+		       COALESCE(t.pekerjaan, k.data_usulan->>'pekerjaan', ''),
+		       COALESCE(t.kewarganegaraan, k.data_usulan->>'kewarganegaraan', ''),
+		       COALESCE(t.sumber_data, k.data_usulan->>'sumber_data', 'usulan')
 		FROM kunjungan k
-		JOIN tamu t ON t.id = k.tamu_id
+		LEFT JOIN tamu t ON t.id = k.tamu_id
 		JOIN bidang b ON b.id = k.bidang_id
 		LEFT JOIN pegawai p ON p.id = k.pegawai_id
 		WHERE k.id = $1`, id).Scan(
@@ -104,9 +121,13 @@ func (s *Store) VerifikasiKunjungan(ctx context.Context, id int64, oleh int, d D
 	}
 	defer tx.Rollback(ctx)
 
-	var tamuID int64
+	var tamuID *int64
 	var status string
-	err = tx.QueryRow(ctx, `SELECT tamu_id, status FROM kunjungan WHERE id=$1 FOR UPDATE`, id).Scan(&tamuID, &status)
+	var nikUsulan []byte
+	var dataUsulan string
+	err = tx.QueryRow(ctx, `SELECT tamu_id, status, nik_usulan_enc, COALESCE(data_usulan::text,'')
+		FROM kunjungan WHERE id=$1 FOR UPDATE`, id).
+		Scan(&tamuID, &status, &nikUsulan, &dataUsulan)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -117,24 +138,55 @@ func (s *Store) VerifikasiKunjungan(ctx context.Context, id int64, oleh int, d D
 		return ErrStatus
 	}
 
-	t := &d.Tamu
-	_, err = tx.Exec(ctx, `
-		UPDATE tamu SET nama=$2, tempat_lahir=$3, tanggal_lahir=$4, jenis_kelamin=$5, golongan_darah=$6,
-			alamat=$7, rt=$8, rw=$9, kelurahan=$10, kecamatan=$11, kabupaten_kota=$12, provinsi=$13,
-			agama=$14, status_perkawinan=$15, pekerjaan=$16, kewarganegaraan=$17, no_hp=$18, diperbarui_pada=now()
-		WHERE id=$1`,
-		tamuID, t.Nama, t.TempatLahir, nullDate(t.TanggalLahir), t.JenisKelamin, t.GolonganDarah,
-		t.Alamat, t.RT, t.RW, t.Kelurahan, t.Kecamatan, t.KabupatenKota, t.Provinsi,
-		t.Agama, t.StatusPerkawinan, t.Pekerjaan, t.Kewarganegaraan, t.NoHP)
+	// NIK diambil dari usulan yang tersimpan di server, bukan dari klien.
+	var nik string
+	if len(nikUsulan) > 0 {
+		nik, err = s.NIK.Decrypt(nikUsulan)
+	} else if tamuID != nil {
+		var enc []byte
+		if err = tx.QueryRow(ctx, `SELECT nik_enc FROM tamu WHERE id=$1`, *tamuID).Scan(&enc); err == nil {
+			nik, err = s.NIK.Decrypt(enc)
+		}
+	}
+	if err != nil || nik == "" {
+		if err == nil {
+			err = ErrNotFound
+		}
+		return err
+	}
+
+	var usulan Tamu
+	if dataUsulan != "" {
+		if err := json.Unmarshal([]byte(dataUsulan), &usulan); err != nil {
+			return err
+		}
+	}
+	if usulan.SumberData == "" {
+		usulan.SumberData = "manual"
+	}
+	d.Tamu.NIK = nik
+	d.Tamu.Terverifikasi = usulan.Terverifikasi
+	d.Tamu.SumberData = usulan.SumberData
+	// NIK/HP/tanggal lahir yang masih tersamar tidak dikirim ulang oleh form;
+	// pakai nilai usulan yang tersimpan agar tidak menyimpan teks bertanda bintang.
+	if strings.Contains(d.Tamu.NoHP, "*") {
+		d.Tamu.NoHP = usulan.NoHP
+	}
+	if strings.Contains(d.Tamu.TanggalLahir, "*") {
+		d.Tamu.TanggalLahir = usulan.TanggalLahir
+	}
+
+	newTamuID, err := s.UpsertTamu(ctx, tx, &d.Tamu)
 	if err != nil {
 		return err
 	}
 
 	_, err = tx.Exec(ctx, `UPDATE kunjungan SET
-			bidang_id=$2, pegawai_id=$3, pegawai_tujuan=$4, keperluan=$5, instansi_asal=$6,
-			waktu_verifikasi=now(), diverifikasi_oleh=$7
+			tamu_id=$2, nik_usulan_enc=NULL, data_usulan=NULL,
+			bidang_id=$3, pegawai_id=$4, pegawai_tujuan=$5, keperluan=$6, instansi_asal=$7,
+			waktu_verifikasi=now(), diverifikasi_oleh=$8
 		WHERE id=$1`,
-		id, d.BidangID, d.PegawaiID, d.PegawaiTujuan, d.Keperluan, d.InstansiAsal, oleh)
+		id, newTamuID, d.BidangID, d.PegawaiID, d.PegawaiTujuan, d.Keperluan, d.InstansiAsal, oleh)
 	if err != nil {
 		return err
 	}

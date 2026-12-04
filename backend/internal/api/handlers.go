@@ -250,6 +250,15 @@ func (s *Server) createKunjungan(w http.ResponseWriter, r *http.Request) {
 // createKunjunganKiosk menerima data yang diisi tamu sendiri. Kunjungan masuk
 // antrian berstatus menunggu dan belum diverifikasi.
 func (s *Server) createKunjunganKiosk(w http.ResponseWriter, r *http.Request) {
+	tutup, err := s.layananTutup(r.Context())
+	if err != nil {
+		internalErr(w, err)
+		return
+	}
+	if tutup {
+		writeErr(w, 403, "layanan buku tamu sudah tutup; silakan datang kembali pada jam layanan")
+		return
+	}
 	s.simpanKunjungan(w, r, true)
 }
 
@@ -339,7 +348,7 @@ func (s *Server) simpanKunjungan(w http.ResponseWriter, r *http.Request, kiosk b
 	k := store.KunjunganBaru{
 		BidangID: in.BidangID, PegawaiID: in.PegawaiID, PegawaiTujuan: tujuan,
 		Keperluan: strings.TrimSpace(in.Keperluan), InstansiAsal: in.InstansiAsal,
-		FotoPath: fotoPath, PersetujuanPDP: true, DicatatOleh: c.UserID,
+		FotoPath: fotoPath, PersetujuanPDP: in.PersetujuanPDP, DicatatOleh: c.UserID,
 		WaktuDaftar: now, KartuUIDHash: uidHash,
 	}
 	if kiosk {
@@ -355,7 +364,13 @@ func (s *Server) simpanKunjungan(w http.ResponseWriter, r *http.Request, kiosk b
 			k.CaraCheckin = ptr("manual")
 		}
 	}
-	id, err := s.Store.CreateKunjungan(r.Context(), t, k)
+	var id int64
+	var err error
+	if kiosk {
+		id, err = s.Store.CreateKunjunganKiosk(r.Context(), t, k)
+	} else {
+		id, err = s.Store.CreateKunjungan(r.Context(), t, k)
+	}
 	if err != nil {
 		if fotoPath != nil {
 			os.Remove(filepath.Join(s.StorageDir, *fotoPath))
@@ -463,7 +478,55 @@ func (s *Server) detailKunjungan(w http.ResponseWriter, r *http.Request) {
 	}
 	c := claims(r)
 	s.Store.Audit(r.Context(), c.UserID, "lihat_detail", "kunjungan", fmt.Sprint(id), d.NIKMasked, s.clientIP(r))
+	sembunyikanDetail(d)
 	writeJSON(w, 200, d)
+}
+
+// sembunyikanDetail menjaga NIK, No. HP, dan tanggal lahir tetap tersamar saat
+// detail dibuka. Nilai penuh hanya diberikan lewat endpoint lihat per kolom.
+func sembunyikanDetail(d *store.KunjunganDetail) {
+	d.Tamu.NIK = d.NIKMasked
+	d.Tamu.NoHP = d.NoHPMasked
+	d.Tamu.TanggalLahir = d.TanggalLahirMask
+}
+
+func (s *Server) lihatData(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeErr(w, 400, "id tidak valid")
+		return
+	}
+	var in struct {
+		Kolom string `json:"kolom"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&in); err != nil {
+		writeErr(w, 400, "permintaan tidak valid")
+		return
+	}
+	d, err := s.Store.KunjunganDetail(r.Context(), id)
+	if isNotFound(err) {
+		writeErr(w, 404, "kunjungan tidak ditemukan")
+		return
+	}
+	if err != nil {
+		internalErr(w, err)
+		return
+	}
+	var nilai string
+	switch in.Kolom {
+	case "nik":
+		nilai = d.Tamu.NIK
+	case "no_hp":
+		nilai = d.Tamu.NoHP
+	case "tanggal_lahir":
+		nilai = d.Tamu.TanggalLahir
+	default:
+		writeErr(w, 400, "kolom harus nik, no_hp, atau tanggal_lahir")
+		return
+	}
+	s.Store.Audit(r.Context(), claims(r).UserID, "lihat_data", "kunjungan", fmt.Sprint(id),
+		"kolom="+in.Kolom+" "+d.NIKMasked, s.clientIP(r))
+	writeJSON(w, 200, map[string]string{"kolom": in.Kolom, "nilai": nilai})
 }
 
 func (s *Server) checkinKunjungan(w http.ResponseWriter, r *http.Request) {

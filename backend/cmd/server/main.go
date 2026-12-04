@@ -114,15 +114,12 @@ func kedaluwarsaAntrian(ctx context.Context, st *store.Store) {
 			return
 		}
 		now := time.Now()
-		tutup, err := waktu.JamHariIni(now, p.JamTutup)
+		batas, err := waktu.BatasKedaluwarsa(now, p.JamTutup)
 		if err != nil {
 			log.Printf("kedaluwarsa: jam tutup %q tidak valid: %v", p.JamTutup, err)
 			return
 		}
-		if now.Before(tutup) {
-			return
-		}
-		n, err := st.KedaluwarsakanAntrian(ctx, now)
+		n, err := st.KedaluwarsakanAntrian(ctx, batas)
 		if err != nil {
 			log.Printf("kedaluwarsa: %v", err)
 			return

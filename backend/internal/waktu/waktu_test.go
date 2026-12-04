@@ -37,6 +37,25 @@ func TestJamHariIni(t *testing.T) {
 	}
 }
 
+func TestBatasKedaluwarsa(t *testing.T) {
+	pagi, _ := parse("2026-12-04T09:00:00+07:00")
+	batas, err := BatasKedaluwarsa(pagi, "16:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := batas.Format("2006-01-02 15:04 -07:00"); got != "2026-12-04 00:00 +07:00" {
+		t.Fatalf("sebelum jam tutup, batas = %s", got)
+	}
+	sore, _ := parse("2026-12-04T17:00:00+07:00")
+	batas, err = BatasKedaluwarsa(sore, "16:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !batas.Equal(sore) {
+		t.Fatalf("setelah jam tutup, batas harus waktu sekarang, dapat %s", batas)
+	}
+}
+
 func parse(s string) (t time.Time, err error) {
 	return time.Parse(time.RFC3339, s)
 }

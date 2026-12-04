@@ -29,14 +29,21 @@ Antrian Menunggu otomatis menjadi Kedaluwarsa setelah jam tutup layanan (bawaan 
 
 ## Implementasi Tahap 1
 
-- Migrasi `006_dua_jalur.sql`: peran kiosk, status/sumber/waktu/cara check-in/UID hash/nomor kartu/
-  verifikasi/panggilan pada `kunjungan`, tabel `pengaturan_layanan`.
+- Migrasi `006_dua_jalur.sql` dan `007_usulan_kiosk.sql`: peran kiosk, status/sumber/waktu/cara check-in/
+  UID hash/nomor kartu/verifikasi/panggilan pada `kunjungan`, tabel `pengaturan_layanan`, serta kolom
+  usulan kiosk (`nik_usulan_enc`, `data_usulan`) dengan `tamu_id` nullable.
+- Data kiosk hanya disimpan sebagai usulan pada kunjungan; tabel `tamu` baru dibuat/diperbarui setelah
+  petugas memverifikasi KTP asli.
 - Endpoint kiosk, antrian, verifikasi, tolak/batal, check-in/out (UID atau nomor kartu), Daftar Langsung.
-- Masking NIK/HP/tanggal lahir di server; detail penuh hanya lewat endpoint detail yang diaudit.
+- Masking NIK/HP/tanggal lahir di daftar dan detail; tombol **Lihat** per kolom membuka nilai penuh
+  dan dicatat sebagai `lihat_data`.
 - Pembatasan IP akun kiosk saat login dan pada setiap request kiosk.
-- Halaman Kiosk, Antrian, Daftar Langsung, Daftar Kunjungan (detail + tap check-out), dan
-  Admin › Pengaturan Layanan (termasuk pembuatan akun kiosk).
+- Kiosk menolak pendaftaran setelah jam tutup; antrian Menunggu hari itu menjadi Kedaluwarsa,
+  dan sisa hari sebelumnya dibersihkan pada pagi berikutnya.
+- Halaman Kiosk (siaga → persetujuan → form), Antrian, Daftar Langsung, Daftar Kunjungan,
+  dan Admin › Pengaturan Layanan (termasuk pembuatan akun kiosk).
 - Job kedaluwarsa antrian harian.
+- Test integrasi store dengan PostgreSQL di CI (usulan kiosk, transisi status, kartu unik, masking).
 - Dokumen: `README.md`, `docs/panduan-pengguna.md`, `docs/skenario-uat.md`.
 
 ## Tahap berikutnya (belum dikerjakan)
