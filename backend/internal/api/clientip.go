@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -92,6 +93,16 @@ func (s *Server) clientIP(r *http.Request) string {
 	}
 	remote := net.ParseIP(host)
 	if remote == nil || !s.trusted(remote) {
+		// Peer yang mengirim X-Forwarded-For tetapi tidak terdaftar hampir pasti
+		// berarti TRUSTED_PROXIES salah isi: IP klien akan tercatat sebagai IP
+		// proxy. Beri tanda sekali agar salah konfigurasi tidak diam-diam.
+		if r.Header.Get("X-Forwarded-For") != "" {
+			s.proxyWarn.Do(func() {
+				log.Printf("PERINGATAN: request dari %s membawa X-Forwarded-For, tetapi alamat itu "+
+					"tidak ada di TRUSTED_PROXIES. IP klien di log audit akan tercatat sebagai %s. "+
+					"Periksa TRUSTED_PROXIES (subnet jaringan internal dan subnet proxy).", host, host)
+			})
+		}
 		return host
 	}
 	peer := host

@@ -24,9 +24,13 @@ services:
       DATABASE_URL: postgres://bukutamu:${DB_PASSWORD:?required}@db:5432/bukutamu?sslmode=disable
       STORAGE_DIR: /data/foto
       CORS_ORIGIN: https://bukutamu.cankonix.com
-      # Isi TRUSTED_PROXIES di shared/.env dengan subnet proxy Docker yang sebenarnya
-      # (mis. 172.18.0.0/16). Jangan memakai rentang privat lebar yang bisa memuat IP kiosk.
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,172.18.0.0/16}
+      # WAJIB diisi di shared/.env. Backend melihat dua hop proxy: nginx pada
+      # jaringan internal Compose, lalu Traefik pada jaringan cankonix-proxy.
+      # Isi subnet KEDUANYA, mis. 127.0.0.1,172.19.0.0/16,172.18.0.0/16.
+      # Periksa dengan:
+      #   docker network inspect bukutamu_internal --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'
+      #   docker network inspect cankonix-proxy --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:?wajib diisi di shared/.env dengan subnet internal Compose dan subnet cankonix-proxy}
       # Belum ada PKS Dukcapil: data tamu diisi manual. Menimpa nilai di shared/.env.
       DUKCAPIL_MODE: 'off'
     volumes:

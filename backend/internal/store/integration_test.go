@@ -200,6 +200,52 @@ func TestStoreIntegration(t *testing.T) {
 		}
 	})
 
+	t.Run("koreksi manual menurunkan label Dukcapil", func(t *testing.T) {
+		nik := "3273010101900005"
+		dukcapil := &store.Tamu{
+			NIK: nik, Nama: "NAMA DUKCAPIL", NoHP: "08123456789", TanggalLahir: "1990-01-15",
+			Terverifikasi: true, SumberData: "dukcapil",
+		}
+		if _, err := st.CreateKunjungan(ctx, dukcapil, store.KunjunganBaru{
+			BidangID: bidangID, Keperluan: "uji", PersetujuanPDP: true, DicatatOleh: resep.ID,
+			Sumber: "meja", Status: "checkin", WaktuDaftar: now, WaktuCheckin: &now,
+			WaktuVerifikasi: &now, DiverifikasiOleh: &resep.ID,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		awal, err := st.TamuByNIK(ctx, nik)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !awal.Terverifikasi || awal.SumberData != "dukcapil" {
+			t.Fatalf("data awal harus berlabel Dukcapil: %+v", awal)
+		}
+
+		id, err := st.CreateKunjunganKiosk(ctx, tamu(nik, "NAMA KOREKSI"), store.KunjunganBaru{
+			BidangID: bidangID, Keperluan: "uji kiosk", PersetujuanPDP: true, DicatatOleh: kiosk.ID,
+			WaktuDaftar: now,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.VerifikasiKunjungan(ctx, id, resep.ID, store.DataVerifikasi{
+			Tamu:     store.Tamu{Nama: "NAMA KOREKSI", NoHP: "08123456789", TanggalLahir: "1990-01-15"},
+			BidangID: bidangID, Keperluan: "uji kiosk",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		koreksi, err := st.TamuByNIK(ctx, nik)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if koreksi.Nama != "NAMA KOREKSI" {
+			t.Fatalf("koreksi tidak tersimpan: %q", koreksi.Nama)
+		}
+		if koreksi.Terverifikasi || koreksi.SumberData != "manual" {
+			t.Fatalf("label Dukcapil menempel pada data hasil koreksi: %+v", koreksi)
+		}
+	})
+
 	t.Run("daftar kunjungan memakai masking", func(t *testing.T) {
 		dari, sampai := waktu.AwalHari(now), waktu.AwalHari(now).AddDate(0, 0, 1)
 		ks, err := st.ListKunjungan(ctx, store.FilterKunjungan{Dari: dari, Sampai: sampai})

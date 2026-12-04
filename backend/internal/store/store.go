@@ -202,6 +202,11 @@ func nullDate(s string) any {
 }
 
 // UpsertTamu menyimpan/memperbarui data tamu berdasarkan NIK (via hash).
+//
+// Label verifikasi selalu mengikuti sumber data yang terakhir disimpan. Bila
+// pembaruan datang dari jalur manual (mis. koreksi petugas saat verifikasi
+// kiosk), label Dukcapil lama tidak dipertahankan karena isi baris sekarang
+// bukan lagi salinan data Dukcapil.
 func (s *Store) UpsertTamu(ctx context.Context, tx pgx.Tx, t *Tamu) (int64, error) {
 	enc, err := s.NIK.Encrypt(t.NIK)
 	if err != nil {
@@ -224,10 +229,9 @@ func (s *Store) UpsertTamu(ctx context.Context, tx pgx.Tx, t *Tamu) (int64, erro
 			kelurahan=EXCLUDED.kelurahan, kecamatan=EXCLUDED.kecamatan, kabupaten_kota=EXCLUDED.kabupaten_kota,
 			provinsi=EXCLUDED.provinsi, agama=EXCLUDED.agama, status_perkawinan=EXCLUDED.status_perkawinan,
 			pekerjaan=EXCLUDED.pekerjaan, kewarganegaraan=EXCLUDED.kewarganegaraan, no_hp=EXCLUDED.no_hp,
-			terverifikasi = tamu.terverifikasi OR EXCLUDED.terverifikasi,
-			sumber_data = CASE WHEN tamu.terverifikasi THEN tamu.sumber_data ELSE EXCLUDED.sumber_data END,
-			diverifikasi_pada = CASE WHEN tamu.terverifikasi THEN tamu.diverifikasi_pada
-				ELSE COALESCE(EXCLUDED.diverifikasi_pada, tamu.diverifikasi_pada) END,
+			terverifikasi=EXCLUDED.terverifikasi,
+			sumber_data=EXCLUDED.sumber_data,
+			diverifikasi_pada=EXCLUDED.diverifikasi_pada,
 			diperbarui_pada=now()
 		RETURNING id`,
 		s.NIK.Hash(t.NIK), enc, t.Nama, t.TempatLahir, nullDate(t.TanggalLahir), t.JenisKelamin, t.GolonganDarah,

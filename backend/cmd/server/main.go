@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -66,6 +67,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	log.Printf("TRUSTED_PROXIES: %s", cfg.TrustedProxies)
+	if len(proxies) == 0 {
+		log.Println("PERINGATAN: TRUSTED_PROXIES kosong; X-Forwarded-For tidak akan dipercaya")
+	}
+	periksaIPKiosk(ctx, st, proxies)
 	srv := &api.Server{Store: st, Auth: auth.NewManager(cfg.JWTSecret), Dukcapil: dc,
 		StorageDir: cfg.StorageDir, CORSOrigin: cfg.CORSOrigin, TrustedProxies: proxies}
 	httpSrv := &http.Server{Addr: cfg.Addr, Handler: srv.Routes(), ReadHeaderTimeout: 10 * time.Second}
@@ -85,6 +91,28 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = httpSrv.Shutdown(shutdownCtx)
+}
+
+// periksaIPKiosk memperingatkan bila daftar IP kiosk yang tersimpan beririsan
+// dengan TRUSTED_PROXIES. Irisan ini membuat IP kiosk dianggap sebagai proxy,
+// sehingga pembatasan IP kiosk tidak berfungsi. Pemeriksaan ini juga menangkap
+// kasus TRUSTED_PROXIES diubah setelah pengaturan disimpan.
+func periksaIPKiosk(ctx context.Context, st *store.Store, proxies []*net.IPNet) {
+	p, err := st.Pengaturan(ctx)
+	if err != nil {
+		log.Printf("pengaturan layanan: %v", err)
+		return
+	}
+	daftar, err := api.ParseIPList(p.IPKioskIzin)
+	if err != nil {
+		log.Printf("PERINGATAN: daftar IP kiosk tersimpan tidak valid: %v", err)
+		return
+	}
+	if api.AdaTumpangTindih(daftar, proxies) {
+		log.Printf("PERINGATAN: daftar IP kiosk %q beririsan dengan TRUSTED_PROXIES; "+
+			"IP tersebut akan diperlakukan sebagai proxy dan pembatasan IP kiosk tidak berfungsi. "+
+			"Ubah daftar IP kiosk atau persempit TRUSTED_PROXIES.", p.IPKioskIzin)
+	}
 }
 
 // seedAdmin membuat akun admin pertama bila tabel pengguna masih kosong.

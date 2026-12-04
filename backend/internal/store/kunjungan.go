@@ -162,7 +162,8 @@ func (s *Store) VerifikasiKunjungan(ctx context.Context, id int64, oleh int, d D
 		}
 	}
 	// Verifikasi kiosk adalah verifikasi KTP asli oleh petugas, bukan Dukcapil.
-	// Status Dukcapil lama pada tamu yang sudah ada tetap dipertahankan oleh UpsertTamu.
+	// Bila data lama berlabel Dukcapil, label itu turun menjadi manual karena
+	// baris tamu sekarang berisi hasil koreksi petugas.
 	d.Tamu.NIK = nik
 	d.Tamu.Terverifikasi = false
 	d.Tamu.SumberData = "manual"

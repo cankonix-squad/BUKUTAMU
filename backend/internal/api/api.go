@@ -7,6 +7,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/dsdabm-bandung/buku-tamu/backend/internal/auth"
@@ -25,6 +26,8 @@ type Server struct {
 
 	loginIP   *loginLimiter
 	loginUser *loginLimiter
+	// proxyWarn membatasi peringatan salah konfigurasi proxy agar tidak membanjiri log.
+	proxyWarn sync.Once
 }
 
 const (

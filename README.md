@@ -167,10 +167,21 @@ Admin mengatur di **Admin › Pengaturan Layanan**:
 > dari kanan dan berhenti di hop pertama yang tidak ada di `TRUSTED_PROXIES`. Ini hanya menjadi batas
 > keamanan bila Traefik/nginx menambahkan IP klien asli ke ujung kanan header. Pastikan konfigurasi
 > `forwardedHeaders` Traefik tidak meneruskan `X-Forwarded-For` kiriman klien apa adanya. Di produksi,
-> isi `TRUSTED_PROXIES` di `shared/.env` dengan **subnet proxy Docker yang sebenarnya** (mis.
-> `172.18.0.0/16`), bukan rentang IP privat lebar. Aplikasi menolak menyimpan daftar IP kiosk yang
-> beririsan dengan `TRUSTED_PROXIES`, karena IP tersebut akan dianggap sebagai proxy. Pastikan juga IP
-> LAN kiosk tidak berada di subnet proxy.
+> backend berada di belakang **dua hop proxy**: nginx pada jaringan internal Compose, lalu Traefik pada
+> jaringan `cankonix-proxy`. Isi `TRUSTED_PROXIES` di `shared/.env` dengan **subnet keduanya**, bukan
+> rentang IP privat lebar. Periksa di server:
+>
+> ```bash
+> docker network inspect bukutamu_internal --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'
+> docker network inspect cankonix-proxy --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'
+> ```
+>
+> Contoh: `TRUSTED_PROXIES=127.0.0.1,172.19.0.0/16,172.18.0.0/16`. `docker-compose.prod.yml` menolak
+> dijalankan bila `TRUSTED_PROXIES` kosong. Saat server mulai, nilai efektif dicatat di log; bila daftar
+> IP kiosk yang tersimpan beririsan dengan `TRUSTED_PROXIES`, muncul peringatan. Aplikasi juga mencatat
+> peringatan sekali bila menerima `X-Forwarded-For` dari peer yang tidak terdaftar, karena itu berarti
+> IP klien di log audit akan menjadi IP proxy. Aplikasi menolak menyimpan daftar IP kiosk yang beririsan
+> dengan `TRUSTED_PROXIES`. Pastikan juga IP LAN kiosk tidak berada di subnet proxy.
 
 Akun kiosk dibuat dari tab yang sama (atau tab **Pengguna** dengan peran Kiosk). Satu akun kiosk dapat
 dipakai di beberapa perangkat, tetapi sebaiknya satu akun per lokasi agar pembatasan IP jelas.
@@ -202,7 +213,9 @@ Setelah PKS terbit dan spesifikasi teknis diterima:
 
 Server memverifikasi ulang NIK ke Dukcapil saat menyimpan lewat **Daftar Langsung**, sehingga status
 "terverifikasi" dan data KTP tidak dapat dipalsukan dari browser. Jalur **kiosk tidak memanggil Dukcapil**;
-data kiosk diverifikasi petugas terhadap KTP asli.
+data kiosk diverifikasi petugas terhadap KTP asli. Label verifikasi mengikuti data yang terakhir
+disimpan: bila data lama berlabel Dukcapil dikoreksi lewat verifikasi kiosk atau penyimpanan manual,
+labelnya turun menjadi **Manual** karena isi baris bukan lagi salinan data Dukcapil.
 
 ## Data wilayah
 

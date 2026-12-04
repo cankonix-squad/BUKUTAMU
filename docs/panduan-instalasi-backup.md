@@ -25,8 +25,19 @@ docker compose up -d --build
 ```
 
 Arahkan reverse proxy HTTPS ke port 8000. Bila proxy berjalan di jaringan Docker lain,
-isi `TRUSTED_PROXIES` agar IP klien di log audit benar.
-Untuk server produksi Cankonix, gunakan `docker-compose.prod.yml` dan CI/CD (lihat README).
+isi `TRUSTED_PROXIES` agar IP klien di log audit benar. Untuk produksi dengan nginx di dalam Compose
+dan Traefik di jaringan luar, isi subnet jaringan internal Compose **dan** subnet proxy:
+
+```bash
+docker network inspect bukutamu_internal --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'
+docker network inspect cankonix-proxy --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'
+# contoh: TRUSTED_PROXIES=127.0.0.1,172.19.0.0/16,172.18.0.0/16
+```
+
+`docker-compose.prod.yml` menolak dijalankan bila `TRUSTED_PROXIES` kosong. Jangan memakai rentang
+privat lebar yang bisa memuat IP LAN kiosk; server akan mencatat peringatan bila daftar IP kiosk
+beririsan dengan nilai ini. Untuk server produksi Cankonix, gunakan `docker-compose.prod.yml` dan
+CI/CD (lihat README).
 
 ### A.3 Konfigurasi awal (lewat aplikasi)
 

@@ -30,6 +30,7 @@ Lokasi: __________________  Tanggal: ____ / ____ / 20____
 | B3 | Login admin | Menu Admin terlihat | | |
 | B4 | Login kiosk, lalu buka `/kunjungan` atau `/antrian` | Diarahkan ke `/kiosk`; endpoint riwayat/data tamu menolak (403) | | |
 | B5 | Akun kiosk dibatasi IP (daftar IP diisi), login dari IP lain | Login ditolak; tercatat `login_ditolak_ip` di Log Audit | | |
+| B5a | Login kiosk dari IP yang diizinkan, lalu buka Log Audit | IP yang tercatat adalah IP perangkat kiosk, bukan IP nginx/Traefik. Bila yang tercatat IP proxy, `TRUSTED_PROXIES` belum memuat subnet internal/proxy | | |
 | B6 | Akun kiosk tanpa batasan IP (daftar kosong), login dari jaringan lain | Login berhasil | | |
 | B7 | Password salah 5 kali | Login diblokir sementara; tercatat di Log Audit | | |
 | B8 | Tutup browser, buka lagi | Harus login ulang | | |
@@ -108,6 +109,7 @@ Lokasi: __________________  Tanggal: ____ / ____ / 20____
 | G5 | Isi daftar IP kiosk dengan IP perangkat kiosk | Kiosk dari IP tersebut bisa login; IP lain ditolak | | |
 | G6 | Kosongkan daftar IP kiosk | Login kiosk dari mana saja diperbolehkan | | |
 | G7 | Isi IP/CIDR tidak valid | Ditolak dengan pesan yang jelas | | |
+| G7a | Isi IP kiosk yang berada di dalam subnet `TRUSTED_PROXIES` | Ditolak; muncul pesan agar `TRUSTED_PROXIES` dipersempit | | |
 | G8 | Tambah bidang dan pegawai; nonaktifkan bidang | Bidang nonaktif tidak muncul di form tamu | | |
 | G9 | Identitas Dinas: ubah nama, unggah logo PNG | Halaman login, header, dan pernyataan persetujuan berubah | | |
 | G10 | Unggah logo > 512 KB atau berformat SVG | Ditolak dengan pesan | | |

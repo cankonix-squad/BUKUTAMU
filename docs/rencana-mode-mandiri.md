@@ -46,6 +46,21 @@ Antrian Menunggu otomatis menjadi Kedaluwarsa setelah jam tutup layanan (bawaan 
 - Test integrasi store dengan PostgreSQL di CI (usulan kiosk, transisi status, kartu unik, masking).
 - Dokumen: `README.md`, `docs/panduan-pengguna.md`, `docs/skenario-uat.md`.
 
+## Perbaikan lanjutan (belum dikerjakan)
+
+Dari review 4 Desember 2026, sengaja ditunda ke tahap berikutnya:
+
+5. **Bersihkan usulan kiosk saat kunjungan ditolak/batal/kedaluwarsa.** `nik_usulan_enc` dan
+   `data_usulan` masih tersimpan sampai retensi. Data itu tidak diperlukan lagi setelah kunjungan
+   ditutup. Perlu melonggarkan constraint `kunjungan_tamu_atau_usulan_check` agar kedua kolom boleh
+   kosong pada status akhir. **Prioritas PDP**, karena menyangkut minimisasi data.
+6. **Audit nilai lama saat verifikasi menimpa tamu yang sudah ada.** Catat nilai sebelum ditimpa agar
+   perubahan data identitas dapat ditelusuri.
+7. **Ganti penanda `*` dengan patch field eksplisit.** Form verifikasi saat ini mengirim nilai tersamar
+   dan server mendeteksi `*` untuk memakai nilai usulan. Semantik patch per field lebih tegas.
+8. **Rate limit `POST /api/kunjungan/{id}/lihat`.** Setiap pembukaan kolom sudah diaudit, tetapi belum
+   dibatasi lajunya.
+
 ## Tahap berikutnya (belum dikerjakan)
 
 - Rekap tutup layanan dan ekspor (ekspor tanpa masking hanya Admin, wajib alasan, dicatat).
