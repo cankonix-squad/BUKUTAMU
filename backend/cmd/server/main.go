@@ -59,9 +59,6 @@ func main() {
 	if err := os.MkdirAll(cfg.StorageDir, 0o750); err != nil {
 		log.Fatal(err)
 	}
-	if err := kosongkanSekali(ctx, st, cfg.AdminUsername, cfg.StorageDir); err != nil {
-		log.Fatalf("kosongkan: %v", err)
-	}
 
 	proxies, err := api.ParseTrustedProxies(cfg.TrustedProxies)
 	if err != nil {
