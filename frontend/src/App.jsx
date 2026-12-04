@@ -31,6 +31,10 @@ function Layout({ children }) {
         <div className="topnav">
           <nav className="menu">
             <NavLink to="/" end>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3L12 3Z" /></svg>
+              Beranda
+            </NavLink>
+            <NavLink to="/tamu">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6Zm9 4c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4Z" /></svg>
               Tamu Baru
             </NavLink>
@@ -65,6 +69,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/" element={<Protected><Layout><FormTamu /></Layout></Protected>} />
+      <Route path="/tamu" element={<Protected><Layout><FormTamu /></Layout></Protected>} />
       <Route path="/kunjungan" element={<Protected><Layout><DaftarKunjungan /></Layout></Protected>} />
       <Route path="/admin" element={<Protected><AdminOnly><Layout><Admin /></Layout></AdminOnly></Protected>} />
       <Route path="*" element={<Navigate to="/" replace />} />

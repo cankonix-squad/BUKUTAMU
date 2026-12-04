@@ -12,14 +12,14 @@ Aplikasi dibuka melalui browser di kiosk atau komputer front office.
 
 ## 2. Mencatat tamu (resepsionis)
 
-Menu **Tamu Baru**.
+Menu **Beranda** dan **Tamu Baru**.
 
-Setelah login, aplikasi menampilkan **layar siaga** (logo, jam, dan tombol **Mulai Pencatatan Tamu**). Kamera mati selama layar ini tampil.
-Sentuh **Mulai Pencatatan Tamu** saat tamu datang; form terbuka dan kamera menyala.
+Setelah login, aplikasi menampilkan **layar siaga** (menu **Beranda**) (logo, jam, dan tombol **Mulai Pencatatan Tamu**). Kamera mati selama layar ini tampil.
+Sentuh **Mulai Pencatatan Tamu** atau menu **Tamu Baru** saat tamu datang; form terbuka dan kamera menyala.
 Aplikasi kembali ke layar siaga dan form dikosongkan bila:
 
 - kunjungan berhasil disimpan (pesan sukses tampil di layar siaga);
-- petugas menyentuh **Batal, kembali ke layar awal**;
+- petugas menyentuh menu **Beranda** di header;
 - form tidak disentuh selama 2 menit, lalu peringatan 10 detik tidak dijawab dengan **Lanjutkan**.
 
 ### Langkah 1: identitas tamu

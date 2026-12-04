@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import Kamera from '../components/Kamera'
 import ScanKTP from '../components/ScanKTP'
@@ -73,7 +74,9 @@ export default function FormTamu() {
   const [scan, setScan] = useState(false)
   const [tapping, setTapping] = useState(false)
   const [agen, setAgen] = useState(null)
-  const [siaga, setSiaga] = useState(true)
+  // Layar siaga = Beranda (/), form = Tamu Baru (/tamu); menu di header mengikuti alamat ini.
+  const lokasi = useLocation(), pindah = useNavigate()
+  const siaga = lokasi.pathname !== '/tamu'
   const [pesanSiaga, setPesanSiaga] = useState(null)
   const [hitung, setHitung] = useState(null) // detik tersisa sebelum kembali ke layar siaga
   const diamRef = useRef(null)
@@ -159,9 +162,13 @@ export default function FormTamu() {
   // keSiaga mengosongkan form dan menutupnya; kamera ikut mati karena komponennya dilepas.
   function keSiaga(pesan = null) {
     reset(); setScan(false); setStatus(null); setHitung(null)
-    setPesanSiaga(pesan); setSiaga(true)
+    setPesanSiaga(pesan); pindah('/')
     window.scrollTo(0, 0)
   }
+
+  useEffect(() => {
+    if (siaga) { reset(); setScan(false); setStatus(null); setHitung(null) }
+  }, [siaga])
 
   // Penghitung waktu diam: setiap sentuhan/ketikan memulai ulang hitungan.
   useEffect(() => {
@@ -224,7 +231,7 @@ export default function FormTamu() {
     </label>
   )
 
-  if (siaga) return <LayarSiaga idt={idt} pesan={pesanSiaga} onMulai={() => { setPesanSiaga(null); setSiaga(false) }} />
+  if (siaga) return <LayarSiaga idt={idt} pesan={pesanSiaga} onMulai={() => { setPesanSiaga(null); pindah('/tamu') }} />
 
   return (
     <form className="ft" onSubmit={simpan}>
@@ -314,7 +321,6 @@ export default function FormTamu() {
             <div className="ft-actions">
               <button className="btn-ic primary-lg" disabled={menyimpan}><Ico d={I.save} />{menyimpan ? 'Menyimpan…' : 'Simpan Kunjungan'}</button>
               <button type="button" className="secondary btn-ic" onClick={reset}><Ico d={I.reset} />Bersihkan Form</button>
-              <button type="button" className="secondary" onClick={() => keSiaga()}>Batal, kembali ke layar awal</button>
             </div>
           </section>
         </aside>
