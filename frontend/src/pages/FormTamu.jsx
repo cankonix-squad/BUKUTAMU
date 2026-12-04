@@ -56,7 +56,7 @@ export default function FormTamu() {
   const [bidang, setBidang] = useState([])
   const [pegawai, setPegawai] = useState([])
   const [bidangId, setBidangId] = useState('')
-  const [pegawaiId, setPegawaiId] = useState('')
+  const [pegawaiNama, setPegawaiNama] = useState('')
   const [keperluan, setKeperluan] = useState('')
   const [instansi, setInstansi] = useState('')
   const [foto, setFoto] = useState(null)
@@ -71,7 +71,6 @@ export default function FormTamu() {
 
   useEffect(() => { api.bidang().then(setBidang).catch((e) => setStatus({ tipe: 'error', pesan: e.message })) }, [])
   useEffect(() => {
-    setPegawaiId('')
     if (!bidangId) { setPegawai([]); return }
     api.pegawai(bidangId).then(setPegawai).catch(() => setPegawai([]))
   }, [bidangId])
@@ -130,7 +129,7 @@ export default function FormTamu() {
   }
 
   function reset() {
-    setTamu(kosong); setTerverifikasi(false); setBidangId(''); setKeperluan(''); setInstansi('')
+    setTamu(kosong); setTerverifikasi(false); setBidangId(''); setPegawaiNama(''); setKeperluan(''); setInstansi('')
     setFoto(null); setSetuju(false); setKameraKey((k) => k + 1)
   }
 
@@ -142,7 +141,9 @@ export default function FormTamu() {
       const r = await api.catatKunjungan({
         tamu,
         bidang_id: Number(bidangId),
-        pegawai_id: pegawaiId ? Number(pegawaiId) : null,
+        // Nama yang cocok persis dengan data master disimpan sebagai pegawai_id; selain itu teks bebas.
+        pegawai_id: pegawai.find((p) => p.nama.toLowerCase() === pegawaiNama.trim().toLowerCase())?.id ?? null,
+        pegawai_tujuan: pegawaiNama.trim(),
         keperluan,
         instansi_asal: instansi || null,
         persetujuan_pdp: setuju,
@@ -232,10 +233,11 @@ export default function FormTamu() {
                 </select>
               </label>
               <label className="f s6"><span className="f-lbl">Pegawai yang Dituju</span>
-                <select value={pegawaiId} onChange={(e) => setPegawaiId(e.target.value)} disabled={!pegawai.length}>
-                  <option value="">{pegawai.length ? 'Pilih pegawai (opsional)…' : 'Belum ada data pegawai'}</option>
-                  {pegawai.map((p) => <option key={p.id} value={p.id}>{p.nama}{p.jabatan ? ` — ${p.jabatan}` : ''}</option>)}
-                </select>
+                <input list="daftar-pegawai" value={pegawaiNama} maxLength={100} onChange={(e) => setPegawaiNama(e.target.value)}
+                  placeholder="Ketik nama pegawai (opsional)" autoComplete="off" />
+                <datalist id="daftar-pegawai">
+                  {pegawai.map((p) => <option key={p.id} value={p.nama}>{p.jabatan || ''}</option>)}
+                </datalist>
               </label>
               <label className="f s12"><span className="f-lbl">Instansi/Asal <small>(opsional)</small></span><input value={instansi} onChange={(e) => setInstansi(e.target.value)} placeholder="Contoh: PT Maju Jaya, Kecamatan Coblong, atau pribadi" /></label>
               <label className="f s12"><span className="f-lbl">Keperluan<i className="req">*</i></span><textarea value={keperluan} onChange={(e) => setKeperluan(e.target.value)} rows={3} placeholder="Jelaskan keperluan kunjungan secara singkat" required /></label>

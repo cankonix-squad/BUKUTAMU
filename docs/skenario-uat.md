@@ -40,7 +40,7 @@ Lokasi: __________________  Tanggal: ____ / ____ / 20____
 | C3 | Foto KTP (potret atau unggah) | NIK dan data terbaca; petugas bisa mengoreksi sebelum dipakai | | |
 | C4 | Foto KTP saat kiosk tanpa internet publik | OCR tetap berjalan (aset dari server aplikasi) | | |
 | C5 | Tap KTP (mode uji agen) | Data KTP terisi ke form | | |
-| C6 | Pilih bidang | Daftar pegawai hanya berisi pegawai bidang tersebut | | |
+| C6 | Pilih bidang, ketik nama pegawai | Saran nama hanya dari bidang tersebut; nama di luar data master tetap bisa disimpan dan tampil di Daftar Kunjungan | | |
 | C7 | Simpan tanpa foto atau tanpa persetujuan | Ditolak dengan pesan yang jelas | | |
 | C8 | Simpan lengkap | Tersimpan; form kosong kembali; muncul di Daftar Kunjungan | | |
 | C9 | *(setelah PKS / mode mock)* Ketik NIK terdaftar, Cek Dukcapil | Data KTP terisi dan terkunci, label Terverifikasi | | |

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -238,6 +239,7 @@ func (s *Server) createKunjungan(w http.ResponseWriter, r *http.Request) {
 		Tamu           store.Tamu `json:"tamu"`
 		BidangID       int        `json:"bidang_id"`
 		PegawaiID      *int       `json:"pegawai_id"`
+		PegawaiTujuan  string     `json:"pegawai_tujuan"`
 		Keperluan      string     `json:"keperluan"`
 		InstansiAsal   *string    `json:"instansi_asal"`
 		PersetujuanPDP bool       `json:"persetujuan_pdp"`
@@ -284,9 +286,17 @@ func (s *Server) createKunjungan(w http.ResponseWriter, r *http.Request) {
 		fotoPath = &p
 	}
 
+	var tujuan *string
+	if v := strings.TrimSpace(in.PegawaiTujuan); v != "" && in.PegawaiID == nil {
+		if utf8.RuneCountInString(v) > 100 {
+			writeErr(w, 400, "nama pegawai yang dituju maksimal 100 karakter")
+			return
+		}
+		tujuan = &v
+	}
 	c := claims(r)
 	id, err := s.Store.CreateKunjungan(r.Context(), t, store.KunjunganBaru{
-		BidangID: in.BidangID, PegawaiID: in.PegawaiID, Keperluan: strings.TrimSpace(in.Keperluan),
+		BidangID: in.BidangID, PegawaiID: in.PegawaiID, PegawaiTujuan: tujuan, Keperluan: strings.TrimSpace(in.Keperluan),
 		InstansiAsal: in.InstansiAsal, FotoPath: fotoPath, PersetujuanPDP: true, DicatatOleh: c.UserID,
 	})
 	if err != nil {

@@ -32,7 +32,7 @@ Bila NIK belum pernah tercatat, isi data sesuai KTP secara manual.
 
 ### Langkah 2 dan 3: tujuan kunjungan
 
-Pilih **Bidang** dan **Pegawai** yang dituju, isi **Instansi/Asal** (opsional) dan **Keperluan**.
+Pilih **Bidang**, ketik nama **Pegawai yang Dituju** (bebas; nama dari data master muncul sebagai saran), isi **Instansi/Asal** (opsional) dan **Keperluan**.
 
 ### Langkah 4: foto tamu
 

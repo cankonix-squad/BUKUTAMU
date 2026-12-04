@@ -240,6 +240,7 @@ func (s *Store) TamuByNIK(ctx context.Context, nik string) (*Tamu, error) {
 type KunjunganBaru struct {
 	BidangID       int
 	PegawaiID      *int
+	PegawaiTujuan  *string
 	Keperluan      string
 	InstansiAsal   *string
 	FotoPath       *string
@@ -258,9 +259,9 @@ func (s *Store) CreateKunjungan(ctx context.Context, t *Tamu, k KunjunganBaru) (
 		return 0, err
 	}
 	var id int64
-	err = tx.QueryRow(ctx, `INSERT INTO kunjungan (tamu_id, bidang_id, pegawai_id, keperluan, instansi_asal, foto_path, persetujuan_pdp, dicatat_oleh)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-		tamuID, k.BidangID, k.PegawaiID, k.Keperluan, k.InstansiAsal, k.FotoPath, k.PersetujuanPDP, k.DicatatOleh).Scan(&id)
+	err = tx.QueryRow(ctx, `INSERT INTO kunjungan (tamu_id, bidang_id, pegawai_id, pegawai_tujuan, keperluan, instansi_asal, foto_path, persetujuan_pdp, dicatat_oleh)
+		VALUES ($1,$2,$3,$9,$4,$5,$6,$7,$8) RETURNING id`,
+		tamuID, k.BidangID, k.PegawaiID, k.Keperluan, k.InstansiAsal, k.FotoPath, k.PersetujuanPDP, k.DicatatOleh, k.PegawaiTujuan).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -275,7 +276,7 @@ type FilterKunjungan struct {
 
 func (s *Store) ListKunjungan(ctx context.Context, f FilterKunjungan) ([]Kunjungan, error) {
 	rows, err := s.DB.Query(ctx, `
-		SELECT k.id, k.tamu_id, t.nama, t.nik_enc, t.terverifikasi, k.bidang_id, b.nama, k.pegawai_id, p.nama,
+		SELECT k.id, k.tamu_id, t.nama, t.nik_enc, t.terverifikasi, k.bidang_id, b.nama, k.pegawai_id, COALESCE(p.nama, k.pegawai_tujuan),
 		       k.keperluan, k.instansi_asal, k.foto_path IS NOT NULL, k.waktu_masuk, k.waktu_keluar
 		FROM kunjungan k
 		JOIN tamu t ON t.id = k.tamu_id
