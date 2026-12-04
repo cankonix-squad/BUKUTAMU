@@ -194,7 +194,7 @@ URL: https://bukutamu.cankonix.com. Workflow: `.github/workflows/production.yml`
 Secrets GitHub: `PROD_SSH_KEY`, `PROD_KNOWN_HOSTS`. Key khusus dibatasi melalui forced SSH command dan forwarding dimatikan.
 Konfigurasi rahasia ada di VPS: `shared/.env` (mode 600); tidak dikirim dari repository.
 Akun awal: `admin`; password awal tersimpan sebagai `ADMIN_PASSWORD` di file tersebut.
-Dukcapil: `DUKCAPIL_MODE=off` (tanpa integrasi). Pastikan `shared/.env` tidak berisi `DUKCAPIL_MODE=mock`.
+Dukcapil: `DUKCAPIL_MODE=off` diset di `docker-compose.prod.yml` (menimpa `shared/.env`). Ubah di sana saat integrasi resmi aktif.
 
 Database dan foto memakai volume tetap `bukutamu_pgdata` dan `bukutamu_foto`.
 Jangan menjalankan `docker compose down -v`. Cadangkan `shared/.env`, database, dan volume foto ke lokasi terpisah.
