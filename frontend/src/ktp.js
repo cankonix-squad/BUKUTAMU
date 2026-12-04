@@ -27,7 +27,22 @@ export const agenKTP = {
 // ---------- OCR ----------
 
 let workerP = null
-async function worker(onProgress) {
+// Penerima progres saat ini. Disimpan di luar worker agar modal yang dibuka ulang tetap menerima progres.
+let progres = null
+const TAHAP = {
+  'loading tesseract core': 'Memuat mesin OCR…',
+  'initializing tesseract': 'Menyiapkan mesin OCR…',
+  'loading language traineddata': 'Memuat data bahasa…',
+  'initializing api': 'Menyiapkan mesin OCR…',
+}
+
+// siapkanOCR memuat mesin OCR lebih awal (dipanggil saat modal Foto KTP dibuka).
+// Pemuatan pertama mengunduh sekitar 7 MB; berikutnya diambil dari cache browser.
+export function siapkanOCR() {
+  return worker().catch(() => {})
+}
+
+async function worker() {
   if (!workerP) {
     workerP = import('tesseract.js').then(({ createWorker }) =>
       createWorker('ind', 1, {
@@ -35,8 +50,13 @@ async function worker(onProgress) {
         workerPath: new URL('/ocr/worker.min.js', location.href).href,
         corePath: new URL('/ocr/', location.href).href,
         langPath: new URL('/ocr', location.href).href,
-        logger: (m) => m.status === 'recognizing text' && onProgress?.(m.progress),
+        logger: (m) => {
+          if (m.status === 'recognizing text') progres?.({ teks: 'Membaca KTP…', nilai: m.progress })
+          else if (TAHAP[m.status]) progres?.({ teks: TAHAP[m.status], nilai: m.progress || 0 })
+        },
       }))
+    // Gagal memuat (mis. jaringan putus): jangan simpan kegagalan, agar percobaan berikutnya memuat ulang.
+    workerP.catch(() => { workerP = null })
   }
   return workerP
 }
@@ -58,10 +78,22 @@ function siapkan(src) {
   return c
 }
 
+// onProgress({teks, nilai}) menerima tahap dan progres 0..1.
 export async function ocrKTP(sumber, onProgress) {
-  const w = await worker(onProgress)
-  const { data } = await w.recognize(siapkan(sumber))
-  return { teks: data.text, ...uraiKTP(data.text) }
+  progres = onProgress
+  try {
+    onProgress?.({ teks: 'Memuat mesin OCR…', nilai: 0 })
+    let w
+    try {
+      w = await worker()
+    } catch {
+      throw new Error('Mesin OCR gagal dimuat. Periksa koneksi ke server lalu coba lagi.')
+    }
+    const { data } = await w.recognize(siapkan(sumber))
+    return { teks: data.text, ...uraiKTP(data.text) }
+  } finally {
+    if (progres === onProgress) progres = null
+  }
 }
 
 const digit = (s) => s.replace(/[Oo]/g, '0').replace(/[Il|!]/g, '1').replace(/[S]/g, '5').replace(/[B]/g, '8').replace(/\D/g, '')

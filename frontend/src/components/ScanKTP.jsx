@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ocrKTP } from '../ktp'
+import { ocrKTP, siapkanOCR } from '../ktp'
 
 // Modal untuk memotret KTP (webcam) atau mengunggah foto KTP, lalu membacanya dengan OCR.
 // onHasil(data) dipanggil setelah petugas memeriksa dan menyetujui NIK hasil bacaan.
@@ -7,13 +7,14 @@ export default function ScanKTP({ dukcapil, onHasil, onTutup }) {
   const videoRef = useRef(null)
   const streamRef = useRef(null)
   const [err, setErr] = useState('')
-  const [proses, setProses] = useState(null) // 0..1 saat OCR berjalan
+  const [proses, setProses] = useState(null) // {teks, nilai 0..1} saat OCR berjalan
   const [hasil, setHasil] = useState(null)
   const [nik, setNik] = useState('')
   const [pratinjau, setPratinjau] = useState(null)
   const [kameraOn, setKameraOn] = useState(false)
 
   useEffect(() => {
+    siapkanOCR() // mulai unduh mesin OCR selagi petugas memposisikan KTP
     let batal = false
     navigator.mediaDevices?.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: 'environment' } })
       .then((s) => {
@@ -33,13 +34,13 @@ export default function ScanKTP({ dukcapil, onHasil, onTutup }) {
   function stopKamera() { streamRef.current?.getTracks().forEach((t) => t.stop()); streamRef.current = null; setKameraOn(false) }
 
   async function baca(sumber, url) {
-    setPratinjau(url); setErr(''); setHasil(null); setProses(0)
+    setPratinjau(url); setErr(''); setHasil(null); setProses({ teks: 'Memuat mesin OCR…', nilai: 0 })
     try {
       const r = await ocrKTP(sumber, setProses)
       setHasil(r); setNik(r.nik || '')
       if (!r.nik) setErr('NIK tidak terbaca. Ketik NIK secara manual, atau foto ulang dengan cahaya lebih terang dan KTP memenuhi bingkai.')
-    } catch {
-      setErr('Gagal membaca KTP. Periksa koneksi internet (data bahasa OCR diunduh saat pertama dipakai), lalu coba lagi.')
+    } catch (e) {
+      setErr(e.message?.startsWith('Mesin OCR') ? e.message : 'Gagal membaca KTP. Coba foto ulang, atau isi data secara manual.')
     } finally {
       setProses(null)
     }
@@ -79,7 +80,7 @@ export default function ScanKTP({ dukcapil, onHasil, onTutup }) {
         <div className="scan-frame">
           {pratinjau ? <img src={pratinjau} alt="Foto KTP" /> : <video ref={videoRef} autoPlay playsInline muted />}
           {!pratinjau && <span className="scan-guide" aria-hidden="true" />}
-          {proses !== null && <div className="scan-busy"><span>Membaca KTP… {Math.round(proses * 100)}%</span><i style={{ width: `${proses * 100}%` }} /></div>}
+          {proses !== null && <div className="scan-busy"><span>{proses.teks} {Math.round(proses.nilai * 100)}%</span><i style={{ width: `${proses.nilai * 100}%` }} /></div>}
         </div>
         {!pratinjau && <p className="scan-tip">Letakkan KTP di dalam bingkai, pastikan tidak silau dan tulisan tajam.</p>}
 
