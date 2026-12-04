@@ -16,7 +16,8 @@ Lokasi: __________________  Tanggal: ____ / ____ / 20____
 | A1 | Nyalakan kiosk | Windows login otomatis, Edge terbuka layar penuh di halaman login aplikasi | | |
 | A2 | Sentuh kolom username dan password | Keyboard layar muncul; semua tombol mudah disentuh dengan jari | | |
 | A3 | Akses alamat aplikasi | Terbuka lewat **HTTPS** tanpa peringatan sertifikat | | |
-| A4 | Webcam | Gambar kamera tampil di kartu Foto Tamu | | |
+| A4 | Webcam | Setelah login tampil layar siaga dan lampu webcam mati; setelah **Mulai Pencatatan Tamu**, gambar kamera tampil di kartu Foto Tamu | | |
+| A7 | Biarkan form tanpa sentuhan 2 menit | Muncul peringatan hitung mundur 10 detik; **Lanjutkan** mempertahankan isi form; bila dibiarkan, form kosong dan kembali ke layar siaga dengan kamera mati | | |
 | A5 | Card reader | Status: "Card reader terhubung" (mode resmi) atau "Card reader siap (mode uji)" | | |
 | A6 | Cabut lalu pasang kembali USB reader, muat ulang halaman | Status berubah sesuai kondisi reader tanpa restart | | |
 
@@ -42,7 +43,7 @@ Lokasi: __________________  Tanggal: ____ / ____ / 20____
 | C5 | Tap KTP (mode uji agen) | Data KTP terisi ke form | | |
 | C6 | Pilih bidang, ketik nama pegawai | Saran nama hanya dari bidang tersebut; nama di luar data master tetap bisa disimpan dan tampil di Daftar Kunjungan | | |
 | C7 | Simpan tanpa foto atau tanpa persetujuan | Ditolak dengan pesan yang jelas | | |
-| C8 | Simpan lengkap | Tersimpan; form kosong kembali; muncul di Daftar Kunjungan | | |
+| C8 | Simpan lengkap | Tersimpan; kembali ke layar siaga dengan pesan sukses; muncul di Daftar Kunjungan | | |
 | C9 | *(setelah PKS / mode mock)* Ketik NIK terdaftar, Cek Dukcapil | Data KTP terisi dan terkunci, label Terverifikasi | | |
 | C10 | *(setelah PKS / mode mock)* Ketik NIK tidak terdaftar | Pesan tidak ditemukan; disimpan berlabel Manual | | |
 | C11 | Ketik provinsi "jawa barat", lalu pilih kabupaten/kota, kecamatan, dan kelurahan | Setiap daftar hanya berisi wilayah di bawah pilihan sebelumnya; nama dirapikan ke penulisan baku | | |

@@ -421,3 +421,20 @@ button, a, select, label.inline, input[type="checkbox"] { touch-action: manipula
 .ic-daftar li.aktif { background: #eaf2fb; color: var(--primary); }
 .ic-daftar li.ic-kosong { cursor: default; color: var(--muted); font-weight: 400; font-size: .85rem; }
 @media (pointer: coarse) { .ic-daftar li { padding: 13px 14px; } .ic-daftar { max-height: 320px; } }
+
+/* Layar siaga: tampil setelah login, setelah simpan, dan setelah form lama tidak disentuh */
+.siaga { min-height: calc(100vh - 170px); min-height: calc(100dvh - 170px); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: 10px; padding: 32px 16px; position: relative; }
+.siaga-pesan { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); width: min(92%, 720px); margin: 0; }
+.siaga-logo { width: 104px; height: 104px; object-fit: contain; margin-bottom: 6px; }
+.siaga-instansi { margin: 0; color: var(--muted); font-weight: 600; font-size: 1.05rem; }
+.siaga h1 { margin: 4px 0 0; font-size: clamp(2.2rem, 4.5vw, 3.4rem); color: var(--primary-dark); letter-spacing: -.02em; }
+.siaga-sub { margin: 0 0 22px; color: var(--muted); font-size: 1.1rem; }
+.siaga-mulai { display: inline-flex; align-items: center; gap: 14px; font-size: 1.35rem; font-weight: 700; padding: 22px 44px; border-radius: 16px;
+  box-shadow: 0 10px 26px rgba(10,77,140,.28); }
+.siaga-jam { margin-top: 34px; display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
+.siaga-jam b { font-size: 2rem; color: var(--text); font-variant-numeric: tabular-nums; }
+.siaga-catatan { margin: 8px 0 0; font-size: .82rem; color: var(--muted); }
+.modal-box.siaga-peringatan { width: min(92vw, 460px); padding: 22px 24px; gap: 8px; text-align: left; }
+.siaga-peringatan h3 { margin: 0; color: var(--primary-dark); }
+.siaga-peringatan p { margin: 0 0 8px; color: var(--muted); line-height: 1.5; }

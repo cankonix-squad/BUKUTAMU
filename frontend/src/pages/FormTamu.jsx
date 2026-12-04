@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import Kamera from '../components/Kamera'
 import ScanKTP from '../components/ScanKTP'
 import IsianCari from '../components/IsianCari'
+import LayarSiaga from '../components/LayarSiaga'
 import { agenKTP } from '../ktp'
 import { useIdentitas } from '../identitas'
 import { useWilayah, cari } from '../wilayah'
@@ -46,6 +47,10 @@ const I = {
   tap: 'M2 7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Zm3 2v2h4V9H5Zm14.5-1.5 1.4-1.4a9 9 0 0 1 0 11.8l-1.4-1.4a7 7 0 0 0 0-9Zm-2.1 2.1 1.4-1.4a5 5 0 0 1 0 7.6l-1.4-1.4a3 3 0 0 0 0-4.8Z',
   info: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z',
 }
+// Form dibiarkan tanpa sentuhan selama DIAM_MS, lalu hitung mundur PERINGATAN_DTK sebelum kembali ke layar siaga.
+const DIAM_MS = 2 * 60 * 1000
+const PERINGATAN_DTK = 10
+
 const Ico = ({ d, size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>
 
 export default function FormTamu() {
@@ -68,6 +73,10 @@ export default function FormTamu() {
   const [scan, setScan] = useState(false)
   const [tapping, setTapping] = useState(false)
   const [agen, setAgen] = useState(null)
+  const [siaga, setSiaga] = useState(true)
+  const [pesanSiaga, setPesanSiaga] = useState(null)
+  const [hitung, setHitung] = useState(null) // detik tersisa sebelum kembali ke layar siaga
+  const diamRef = useRef(null)
   const wil = useWilayah(tamu.provinsi, tamu.kabupaten_kota, tamu.kecamatan)
   // Saran per kolom; kolom lain tanpa daftar.
   const saran = {
@@ -147,6 +156,33 @@ export default function FormTamu() {
     setFoto(null); setSetuju(false); setKameraKey((k) => k + 1)
   }
 
+  // keSiaga mengosongkan form dan menutupnya; kamera ikut mati karena komponennya dilepas.
+  function keSiaga(pesan = null) {
+    reset(); setScan(false); setStatus(null); setHitung(null)
+    setPesanSiaga(pesan); setSiaga(true)
+    window.scrollTo(0, 0)
+  }
+
+  // Penghitung waktu diam: setiap sentuhan/ketikan memulai ulang hitungan.
+  useEffect(() => {
+    if (siaga) return
+    const mulaiUlang = () => {
+      setHitung(null)
+      clearTimeout(diamRef.current)
+      diamRef.current = setTimeout(() => setHitung(PERINGATAN_DTK), DIAM_MS)
+    }
+    const ev = ['pointerdown', 'keydown', 'input', 'wheel']
+    ev.forEach((e) => window.addEventListener(e, mulaiUlang, true))
+    mulaiUlang()
+    return () => { ev.forEach((e) => window.removeEventListener(e, mulaiUlang, true)); clearTimeout(diamRef.current) }
+  }, [siaga])
+  useEffect(() => {
+    if (hitung === null) return
+    if (hitung <= 0) { keSiaga(); return }
+    const t = setTimeout(() => setHitung((h) => (h === null ? null : h - 1)), 1000)
+    return () => clearTimeout(t)
+  }, [hitung])
+
   async function simpan(e) {
     e.preventDefault()
     if (!foto) { setStatus({ tipe: 'error', pesan: 'Foto tamu wajib diambil' }); return }
@@ -162,9 +198,7 @@ export default function FormTamu() {
         instansi_asal: instansi || null,
         persetujuan_pdp: setuju,
       }, foto)
-      reset()
-      setStatus({ tipe: 'ok', pesan: `Kunjungan tercatat (No. ${r.id})${r.terverifikasi || !dc ? '' : ' — data belum terverifikasi Dukcapil'}.` })
-      window.scrollTo(0, 0)
+      keSiaga(`Kunjungan ${tamu.nama} tercatat (No. ${r.id})${r.terverifikasi || !dc ? '' : ' — data belum terverifikasi Dukcapil'}.`)
     } catch (e) {
       setStatus({ tipe: 'error', pesan: e.message })
     } finally {
@@ -189,6 +223,8 @@ export default function FormTamu() {
       )}
     </label>
   )
+
+  if (siaga) return <LayarSiaga idt={idt} pesan={pesanSiaga} onMulai={() => { setPesanSiaga(null); setSiaga(false) }} />
 
   return (
     <form className="ft" onSubmit={simpan}>
@@ -278,10 +314,23 @@ export default function FormTamu() {
             <div className="ft-actions">
               <button className="btn-ic primary-lg" disabled={menyimpan}><Ico d={I.save} />{menyimpan ? 'Menyimpan…' : 'Simpan Kunjungan'}</button>
               <button type="button" className="secondary btn-ic" onClick={reset}><Ico d={I.reset} />Bersihkan Form</button>
+              <button type="button" className="secondary" onClick={() => keSiaga()}>Batal, kembali ke layar awal</button>
             </div>
           </section>
         </aside>
       </div>
+      {hitung !== null && (
+        <div className="modal" role="alertdialog" aria-live="assertive">
+          <div className="modal-box siaga-peringatan">
+            <h3>Masih melayani tamu?</h3>
+            <p>Form tidak disentuh selama 2 menit. Data akan dikosongkan dan layar kembali ke awal dalam <b>{hitung}</b> detik.</p>
+            <div className="ft-actions">
+              <button type="button" className="primary-lg" onClick={() => setHitung(null)}>Lanjutkan</button>
+              <button type="button" className="secondary" onClick={() => keSiaga()}>Kembali ke layar awal</button>
+            </div>
+          </div>
+        </div>
+      )}
       {scan && <ScanKTP dukcapil={dc} onHasil={pakaiKTP} onTutup={() => setScan(false)} />}
     </form>
   )

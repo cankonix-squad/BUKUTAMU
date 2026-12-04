@@ -14,6 +14,14 @@ Aplikasi dibuka melalui browser di kiosk atau komputer front office.
 
 Menu **Tamu Baru**.
 
+Setelah login, aplikasi menampilkan **layar siaga** (logo, jam, dan tombol **Mulai Pencatatan Tamu**). Kamera mati selama layar ini tampil.
+Sentuh **Mulai Pencatatan Tamu** saat tamu datang; form terbuka dan kamera menyala.
+Aplikasi kembali ke layar siaga dan form dikosongkan bila:
+
+- kunjungan berhasil disimpan (pesan sukses tampil di layar siaga);
+- petugas menyentuh **Batal, kembali ke layar awal**;
+- form tidak disentuh selama 2 menit, lalu peringatan 10 detik tidak dijawab dengan **Lanjutkan**.
+
 ### Langkah 1: identitas tamu
 
 Pilih salah satu cara:
@@ -46,7 +54,7 @@ Sentuh **Ambil Ulang** bila wajah kurang jelas.
 ### Langkah 5: persetujuan dan simpan
 
 1. Minta tamu membaca pernyataan persetujuan pemrosesan data pribadi, lalu centang kotaknya.
-2. Sentuh **Simpan Kunjungan**. Form kosong kembali dan siap untuk tamu berikutnya.
+2. Sentuh **Simpan Kunjungan**. Layar kembali ke layar siaga, siap untuk tamu berikutnya.
 
 ## 3. Check-out dan daftar kunjungan
 
