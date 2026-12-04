@@ -91,6 +91,7 @@ export default function ScanKTP({ dukcapil, onHasil, onTutup }) {
             <label className="f"><span className="f-lbl">NIK hasil bacaan — periksa dengan KTP asli</span>
               <input className="nik" inputMode="numeric" maxLength={16} value={nik} onChange={(e) => setNik(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (nikValid) onHasil({ ...hasil, nik }) } }} />
             </label>
+            {hasil.peringatan && <div className="alert warn">{hasil.peringatan}</div>}
             <p className="scan-info">{hasil.nama ? <>Nama terbaca: <b>{hasil.nama}</b>. </> : null}{terbaca}{dukcapil ? ' kolom lain terbaca dan dipakai bila NIK tidak ditemukan di Dukcapil.' : ' kolom lain terbaca dan diisikan ke form untuk diperiksa.'}</p>
           </div>
         )}
