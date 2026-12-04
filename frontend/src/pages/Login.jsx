@@ -72,8 +72,9 @@ export default function Login() {
     e.preventDefault()
     setErr(''); setLoading(true)
     try {
-      session.set(await api.login(username, password))
-      nav('/')
+      const s = await api.login(username, password)
+      session.set(s)
+      nav(s.peran === 'kiosk' ? '/kiosk' : '/')
     } catch (e) {
       setErr(e.message)
     } finally {
@@ -112,7 +113,7 @@ export default function Login() {
         <form className="lg-card" onSubmit={submit}>
           <div className="head-ic"><IcLogin size={58} /></div>
           <h2>Masuk</h2>
-          <p className="sub">Silakan login menggunakan akun resepsionis.</p>
+          <p className="sub">Silakan login menggunakan akun petugas atau akun kiosk.</p>
           <label className="lg-field">
             <span className="lbl"><Ic d={IcUser} />Username</span>
             <span className="inp"><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Masukkan username Anda..." autoComplete="username" autoFocus required /></span>

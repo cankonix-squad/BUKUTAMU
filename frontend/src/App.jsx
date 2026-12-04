@@ -3,11 +3,24 @@ import { api, session } from './api'
 import Login from './pages/Login'
 import FormTamu from './pages/FormTamu'
 import DaftarKunjungan from './pages/DaftarKunjungan'
+import Antrian from './pages/Antrian'
+import Kiosk from './pages/Kiosk'
 import Admin from './pages/Admin'
 import { logoGagal, useIdentitas } from './identitas'
 
-function Protected({ children }) {
-  return session.get() ? children : <Navigate to="/login" replace />
+// Staf (admin/resepsionis) tidak boleh melihat layar kiosk, dan sebaliknya.
+function StaffOnly({ children }) {
+  const s = session.get()
+  if (!s) return <Navigate to="/login" replace />
+  if (s.peran === 'kiosk') return <Navigate to="/kiosk" replace />
+  return children
+}
+
+function KioskOnly({ children }) {
+  const s = session.get()
+  if (!s) return <Navigate to="/login" replace />
+  if (s.peran !== 'kiosk') return <Navigate to="/" replace />
+  return children
 }
 
 function AdminOnly({ children }) {
@@ -36,7 +49,11 @@ function Layout({ children }) {
             </NavLink>
             <NavLink to="/tamu">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6Zm9 4c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4Z" /></svg>
-              Tamu Baru
+              Daftar Langsung
+            </NavLink>
+            <NavLink to="/antrian">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v2H4V4Zm0 5h10v2H4V9Zm0 5h16v2H4v-2Zm0 5h10v2H4v-2Zm14-9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" /></svg>
+              Antrian
             </NavLink>
             <NavLink to="/kunjungan">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3h-4.2A3 3 0 0 0 12 1a3 3 0 0 0-2.8 2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2ZM7 8h10v2H7V8Zm0 4h10v2H7v-2Zm0 4h7v2H7v-2Z" /></svg>
@@ -68,10 +85,12 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/" element={<Protected><Layout><FormTamu /></Layout></Protected>} />
-      <Route path="/tamu" element={<Protected><Layout><FormTamu /></Layout></Protected>} />
-      <Route path="/kunjungan" element={<Protected><Layout><DaftarKunjungan /></Layout></Protected>} />
-      <Route path="/admin" element={<Protected><AdminOnly><Layout><Admin /></Layout></AdminOnly></Protected>} />
+      <Route path="/kiosk" element={<KioskOnly><Kiosk /></KioskOnly>} />
+      <Route path="/" element={<StaffOnly><Layout><FormTamu /></Layout></StaffOnly>} />
+      <Route path="/tamu" element={<StaffOnly><Layout><FormTamu /></Layout></StaffOnly>} />
+      <Route path="/antrian" element={<StaffOnly><Layout><Antrian /></Layout></StaffOnly>} />
+      <Route path="/kunjungan" element={<StaffOnly><Layout><DaftarKunjungan /></Layout></StaffOnly>} />
+      <Route path="/admin" element={<StaffOnly><AdminOnly><Layout><Admin /></Layout></AdminOnly></StaffOnly>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

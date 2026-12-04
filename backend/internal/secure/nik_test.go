@@ -35,4 +35,31 @@ func TestMaskAndValid(t *testing.T) {
 	if ValidNIK("12345") || !ValidNIK("3273010101900001") || ValidNIK("327301010190000a") {
 		t.Fatal("validasi salah")
 	}
+	if got := MaskHP("08123456789"); got != "0812****789" {
+		t.Fatalf("mask HP = %q", got)
+	}
+	if got := MaskHP(""); got != "" {
+		t.Fatalf("mask HP kosong = %q", got)
+	}
+	if got := MaskTanggalLahir("1990-01-15"); got != "**-**-1990" {
+		t.Fatalf("mask tanggal lahir = %q", got)
+	}
+}
+
+func TestHashUID(t *testing.T) {
+	key := bytes.Repeat([]byte{2}, 32)
+	c, err := NewNIKCipher(key, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := c.HashUID("04A1B2C3D4E5F6")
+	if !bytes.Equal(a, c.HashUID("04:a1:b2:c3:d4:e5:f6")) {
+		t.Fatal("UID harus dinormalisasi sebelum di-hash")
+	}
+	if bytes.Equal(a, c.HashUID("04A1B2C3D4E5F7")) {
+		t.Fatal("UID berbeda harus menghasilkan hash berbeda")
+	}
+	if bytes.Equal(a, c.Hash("04A1B2C3D4E5F6")) {
+		t.Fatal("hash UID harus terpisah dari hash NIK")
+	}
 }

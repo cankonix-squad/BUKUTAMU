@@ -69,23 +69,48 @@ type Tamu struct {
 }
 
 type Kunjungan struct {
-	ID            int64      `json:"id"`
-	TamuID        int64      `json:"tamu_id"`
-	NamaTamu      string     `json:"nama_tamu"`
-	NIKMasked     string     `json:"nik_masked"`
-	Terverifikasi bool       `json:"terverifikasi"`
-	BidangID      int        `json:"bidang_id"`
-	NamaBidang    string     `json:"nama_bidang"`
-	PegawaiID     *int       `json:"pegawai_id"`
-	NamaPegawai   *string    `json:"nama_pegawai"`
-	Keperluan     string     `json:"keperluan"`
-	InstansiAsal  *string    `json:"instansi_asal"`
-	AdaFoto       bool       `json:"ada_foto"`
-	WaktuMasuk    time.Time  `json:"waktu_masuk"`
-	WaktuKeluar   *time.Time `json:"waktu_keluar"`
+	ID               int64      `json:"id"`
+	TamuID           int64      `json:"tamu_id"`
+	NamaTamu         string     `json:"nama_tamu"`
+	NIKMasked        string     `json:"nik_masked"`
+	NoHPMasked       string     `json:"no_hp_masked"`
+	TanggalLahirMask string     `json:"tanggal_lahir_masked"`
+	Terverifikasi    bool       `json:"terverifikasi"`
+	BidangID         int        `json:"bidang_id"`
+	NamaBidang       string     `json:"nama_bidang"`
+	PegawaiID        *int       `json:"pegawai_id"`
+	NamaPegawai      *string    `json:"nama_pegawai"`
+	Keperluan        string     `json:"keperluan"`
+	InstansiAsal     *string    `json:"instansi_asal"`
+	AdaFoto          bool       `json:"ada_foto"`
+	Status           string     `json:"status"`
+	Sumber           string     `json:"sumber"`
+	CaraCheckin      *string    `json:"cara_checkin"`
+	NomorKartu       *string    `json:"nomor_kartu"`
+	WaktuDaftar      time.Time  `json:"waktu_daftar"`
+	WaktuCheckin     *time.Time `json:"waktu_checkin"`
+	WaktuCheckout    *time.Time `json:"waktu_checkout"`
+	WaktuVerifikasi  *time.Time `json:"waktu_verifikasi"`
+	DipanggilPada    *time.Time `json:"dipanggil_pada"`
+	WaktuMasuk       time.Time  `json:"waktu_masuk"`  // kompatibilitas
+	WaktuKeluar      *time.Time `json:"waktu_keluar"` // kompatibilitas
 }
 
-var ErrNotFound = errors.New("data tidak ditemukan")
+// KunjunganDetail memuat data tamu lengkap untuk verifikasi petugas. Aksesnya
+// dicatat di audit log karena berisi NIK dan No. HP tanpa penyamaran.
+type KunjunganDetail struct {
+	Kunjungan
+	Tamu Tamu `json:"tamu"`
+}
+
+var (
+	ErrNotFound        = errors.New("data tidak ditemukan")
+	ErrStatus          = errors.New("status kunjungan tidak sesuai")
+	ErrBelumVerifikasi = errors.New("kunjungan belum diverifikasi petugas")
+	ErrKartuDipakai    = errors.New("nomor kartu masih dipakai kunjungan aktif")
+	ErrUIDTidakCocok   = errors.New("UID KTP tidak cocok dengan kunjungan")
+	ErrGanda           = errors.New("lebih dari satu kunjungan cocok; gunakan pencarian manual")
+)
 
 // ---------- Pengguna ----------
 
@@ -238,14 +263,23 @@ func (s *Store) TamuByNIK(ctx context.Context, nik string) (*Tamu, error) {
 // ---------- Kunjungan ----------
 
 type KunjunganBaru struct {
-	BidangID       int
-	PegawaiID      *int
-	PegawaiTujuan  *string
-	Keperluan      string
-	InstansiAsal   *string
-	FotoPath       *string
-	PersetujuanPDP bool
-	DicatatOleh    int
+	BidangID         int
+	PegawaiID        *int
+	PegawaiTujuan    *string
+	Keperluan        string
+	InstansiAsal     *string
+	FotoPath         *string
+	PersetujuanPDP   bool
+	DicatatOleh      int
+	Sumber           string
+	Status           string
+	WaktuDaftar      time.Time
+	WaktuCheckin     *time.Time
+	CaraCheckin      *string
+	NomorKartu       *string
+	KartuUIDHash     []byte
+	WaktuVerifikasi  *time.Time
+	DiverifikasiOleh *int
 }
 
 func (s *Store) CreateKunjungan(ctx context.Context, t *Tamu, k KunjunganBaru) (int64, error) {
@@ -258,10 +292,25 @@ func (s *Store) CreateKunjungan(ctx context.Context, t *Tamu, k KunjunganBaru) (
 	if err != nil {
 		return 0, err
 	}
+	if k.WaktuDaftar.IsZero() {
+		k.WaktuDaftar = time.Now()
+	}
+	if k.Sumber == "" {
+		k.Sumber = "meja"
+	}
+	if k.Status == "" {
+		k.Status = "checkin"
+	}
 	var id int64
-	err = tx.QueryRow(ctx, `INSERT INTO kunjungan (tamu_id, bidang_id, pegawai_id, pegawai_tujuan, keperluan, instansi_asal, foto_path, persetujuan_pdp, dicatat_oleh)
-		VALUES ($1,$2,$3,$9,$4,$5,$6,$7,$8) RETURNING id`,
-		tamuID, k.BidangID, k.PegawaiID, k.Keperluan, k.InstansiAsal, k.FotoPath, k.PersetujuanPDP, k.DicatatOleh, k.PegawaiTujuan).Scan(&id)
+	err = tx.QueryRow(ctx, `INSERT INTO kunjungan
+		(tamu_id, bidang_id, pegawai_id, pegawai_tujuan, keperluan, instansi_asal, foto_path, persetujuan_pdp, dicatat_oleh,
+		 status, sumber, waktu_daftar, waktu_checkin, cara_checkin, nomor_kartu, kartu_uid_hash,
+		 waktu_verifikasi, diverifikasi_oleh, waktu_masuk)
+		VALUES ($1,$2,$3,$9,$4,$5,$6,$7,$8,$10,$11,$12,$13,$14,$15,$16,$17,$18,$12)
+		RETURNING id`,
+		tamuID, k.BidangID, k.PegawaiID, k.Keperluan, k.InstansiAsal, k.FotoPath, k.PersetujuanPDP, k.DicatatOleh,
+		k.PegawaiTujuan, k.Status, k.Sumber, k.WaktuDaftar, k.WaktuCheckin, k.CaraCheckin, k.NomorKartu,
+		k.KartuUIDHash, k.WaktuVerifikasi, k.DiverifikasiOleh).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -271,21 +320,32 @@ func (s *Store) CreateKunjungan(ctx context.Context, t *Tamu, k KunjunganBaru) (
 type FilterKunjungan struct {
 	Dari, Sampai time.Time
 	BidangID     int
-	HanyaAktif   bool // belum check-out
+	Status       string // kosong = semua
+	HanyaAktif   bool   // status check-in
+	UrutLama     bool   // untuk antrian: yang mendaftar lebih dulu di atas
 }
 
 func (s *Store) ListKunjungan(ctx context.Context, f FilterKunjungan) ([]Kunjungan, error) {
+	order := "ORDER BY k.waktu_daftar DESC"
+	if f.UrutLama {
+		order = "ORDER BY k.waktu_daftar ASC"
+	}
 	rows, err := s.DB.Query(ctx, `
-		SELECT k.id, k.tamu_id, t.nama, t.nik_enc, t.terverifikasi, k.bidang_id, b.nama, k.pegawai_id, COALESCE(p.nama, k.pegawai_tujuan),
-		       k.keperluan, k.instansi_asal, k.foto_path IS NOT NULL, k.waktu_masuk, k.waktu_keluar
+		SELECT k.id, k.tamu_id, t.nama, t.nik_enc, t.terverifikasi, COALESCE(t.no_hp,''), t.tanggal_lahir,
+		       k.bidang_id, b.nama, k.pegawai_id, COALESCE(p.nama, k.pegawai_tujuan),
+		       k.keperluan, k.instansi_asal, k.foto_path IS NOT NULL,
+		       k.status, k.sumber, k.cara_checkin, k.nomor_kartu,
+		       k.waktu_daftar, k.waktu_checkin, k.waktu_checkout, k.waktu_verifikasi, k.dipanggil_pada,
+		       k.waktu_masuk, k.waktu_keluar
 		FROM kunjungan k
 		JOIN tamu t ON t.id = k.tamu_id
 		JOIN bidang b ON b.id = k.bidang_id
 		LEFT JOIN pegawai p ON p.id = k.pegawai_id
-		WHERE k.waktu_masuk >= $1 AND k.waktu_masuk < $2
+		WHERE k.waktu_daftar >= $1 AND k.waktu_daftar < $2
 		  AND ($3 = 0 OR k.bidang_id = $3)
-		  AND ($4 = false OR k.waktu_keluar IS NULL)
-		ORDER BY k.waktu_masuk DESC`, f.Dari, f.Sampai, f.BidangID, f.HanyaAktif)
+		  AND (NOT $4 OR k.status = 'checkin')
+		  AND ($5 = '' OR k.status = $5)
+		`+order, f.Dari, f.Sampai, f.BidangID, f.HanyaAktif, f.Status)
 	if err != nil {
 		return nil, err
 	}
@@ -294,27 +354,30 @@ func (s *Store) ListKunjungan(ctx context.Context, f FilterKunjungan) ([]Kunjung
 	for rows.Next() {
 		var k Kunjungan
 		var enc []byte
-		if err := rows.Scan(&k.ID, &k.TamuID, &k.NamaTamu, &enc, &k.Terverifikasi, &k.BidangID, &k.NamaBidang,
-			&k.PegawaiID, &k.NamaPegawai, &k.Keperluan, &k.InstansiAsal, &k.AdaFoto, &k.WaktuMasuk, &k.WaktuKeluar); err != nil {
+		var hp string
+		var tgl *time.Time
+		if err := rows.Scan(&k.ID, &k.TamuID, &k.NamaTamu, &enc, &k.Terverifikasi, &hp, &tgl,
+			&k.BidangID, &k.NamaBidang, &k.PegawaiID, &k.NamaPegawai, &k.Keperluan, &k.InstansiAsal, &k.AdaFoto,
+			&k.Status, &k.Sumber, &k.CaraCheckin, &k.NomorKartu,
+			&k.WaktuDaftar, &k.WaktuCheckin, &k.WaktuCheckout, &k.WaktuVerifikasi, &k.DipanggilPada,
+			&k.WaktuMasuk, &k.WaktuKeluar); err != nil {
 			return nil, err
 		}
 		if nik, err := s.NIK.Decrypt(enc); err == nil {
 			k.NIKMasked = secure.MaskNIK(nik)
+		}
+		k.NoHPMasked = secure.MaskHP(hp)
+		if tgl != nil {
+			k.TanggalLahirMask = secure.MaskTanggalLahir(tgl.Format("2006-01-02"))
 		}
 		out = append(out, k)
 	}
 	return out, rows.Err()
 }
 
-func (s *Store) CheckoutKunjungan(ctx context.Context, id int64) error {
-	ct, err := s.DB.Exec(ctx, `UPDATE kunjungan SET waktu_keluar = now() WHERE id=$1 AND waktu_keluar IS NULL`, id)
-	if err != nil {
-		return err
-	}
-	if ct.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+// Antrian mengembalikan kunjungan kiosk yang menunggu dipanggil, urut kedatangan.
+func (s *Store) Antrian(ctx context.Context, dari, sampai time.Time) ([]Kunjungan, error) {
+	return s.ListKunjungan(ctx, FilterKunjungan{Dari: dari, Sampai: sampai, Status: "menunggu", UrutLama: true})
 }
 
 func (s *Store) FotoPath(ctx context.Context, id int64) (string, error) {

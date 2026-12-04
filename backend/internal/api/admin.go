@@ -11,6 +11,7 @@ import (
 
 	"github.com/dsdabm-bandung/buku-tamu/backend/internal/auth"
 	"github.com/dsdabm-bandung/buku-tamu/backend/internal/store"
+	"github.com/dsdabm-bandung/buku-tamu/backend/internal/waktu"
 )
 
 func pathID(w http.ResponseWriter, r *http.Request) (int, bool) {
@@ -22,9 +23,9 @@ func pathID(w http.ResponseWriter, r *http.Request) (int, bool) {
 	return id, true
 }
 
-// rentangTanggal membaca ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (inklusif); bawaan hari ini.
+// rentangTanggal membaca ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (inklusif); bawaan hari ini (WIB).
 func rentangTanggal(q url.Values) (time.Time, time.Time) {
-	loc := time.Local
+	loc := waktu.WIB
 	now := time.Now().In(loc)
 	dari := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	sampai := dari.AddDate(0, 0, 1)
@@ -73,8 +74,8 @@ func (s *Server) updatePengguna(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "nama wajib diisi")
 		return
 	}
-	if in.Peran != Admin && in.Peran != Resepsionis {
-		writeErr(w, 400, "peran harus admin atau resepsionis")
+	if in.Peran != Admin && in.Peran != Resepsionis && in.Peran != Kiosk {
+		writeErr(w, 400, "peran harus admin, resepsionis, atau kiosk")
 		return
 	}
 	c := claims(r)

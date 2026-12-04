@@ -9,8 +9,19 @@ import (
 
 // ParseTrustedProxies membaca daftar CIDR/IP dipisah koma, mis. "127.0.0.1,172.16.0.0/12".
 func ParseTrustedProxies(s string) ([]*net.IPNet, error) {
+	out, err := ParseIPList(s)
+	if err != nil {
+		return nil, fmt.Errorf("TRUSTED_PROXIES: %w", err)
+	}
+	return out, nil
+}
+
+// ParseIPList membaca daftar IP/CIDR yang dipisah koma, spasi, atau baris baru.
+func ParseIPList(s string) ([]*net.IPNet, error) {
 	var out []*net.IPNet
-	for _, part := range strings.Split(s, ",") {
+	for _, part := range strings.FieldsFunc(s, func(r rune) bool {
+		return r == ',' || r == '\n' || r == '\r' || r == '\t' || r == ' '
+	}) {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
@@ -24,11 +35,28 @@ func ParseTrustedProxies(s string) ([]*net.IPNet, error) {
 		}
 		_, n, err := net.ParseCIDR(part)
 		if err != nil {
-			return nil, fmt.Errorf("TRUSTED_PROXIES: %q bukan IP/CIDR yang valid", part)
+			return nil, fmt.Errorf("%q bukan IP/CIDR yang valid", part)
 		}
 		out = append(out, n)
 	}
 	return out, nil
+}
+
+// IPDiizinkan: daftar kosong berarti tidak dibatasi.
+func IPDiizinkan(ip string, daftar []*net.IPNet) bool {
+	if len(daftar) == 0 {
+		return true
+	}
+	parsed := net.ParseIP(ip)
+	if parsed == nil {
+		return false
+	}
+	for _, n := range daftar {
+		if n.Contains(parsed) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Server) trusted(ip net.IP) bool {

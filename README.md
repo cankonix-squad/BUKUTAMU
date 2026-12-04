@@ -4,22 +4,40 @@ Aplikasi buku tamu berbasis web untuk Dinas Sumber Daya Air dan Bina Marga Kota 
 
 - **Backend**: Go (net/http), PostgreSQL (pgx)
 - **Frontend**: React + Vite
-- **Fitur**: cek NIK ke Dukcapil (adapter; bawaan `off` sampai PKS terbit), pencatatan seluruh elemen data KTP,
-  tujuan kunjungan (bidang dan pegawai), foto tamu dari webcam, check-out, daftar kunjungan, log audit,
-  identitas Dinas (nama dan logo) yang bisa diatur admin, dan tampilan yang dioptimalkan untuk kiosk layar sentuh.
+- **Fitur**: dua jalur pendaftaran (kiosk mandiri dan daftar langsung di meja), antrian resepsionis,
+  verifikasi KTP asli, check-in/check-out dengan UID KTP atau nomor kartu visitor, status kunjungan,
+  cek NIK ke Dukcapil (adapter; bawaan `off` sampai PKS terbit), pencatatan seluruh elemen data KTP,
+  tujuan kunjungan (bidang dan pegawai), foto tamu dari webcam, daftar kunjungan dengan masking,
+  log audit, pengaturan layanan (jam tutup, batas diam, IP kiosk), identitas Dinas (nama dan logo)
+  yang bisa diatur admin, dan tampilan yang dioptimalkan untuk kiosk layar sentuh.
 
 Dokumen serah terima ada di `docs/`: [panduan pengguna](docs/panduan-pengguna.md),
 [panduan instalasi dan backup](docs/panduan-instalasi-backup.md), dan [skenario UAT](docs/skenario-uat.md).
 
 ## Alur tamu
 
-1. Resepsionis login, lalu mengetik NIK tamu dan menekan **Cek Dukcapil**.
-2. Bila NIK ditemukan, data KTP terisi otomatis dan dikunci (terverifikasi).
-   Bila tidak ditemukan atau layanan Dukcapil mati, data diisi manual dan ditandai "manual".
-3. Pilih bidang dan pegawai tujuan, isi keperluan.
-4. Ambil foto tamu dari webcam.
-5. Tamu menyetujui pernyataan pemrosesan data pribadi, lalu **Simpan Kunjungan**.
-6. Saat tamu pulang, tekan **Check-out** di menu Daftar Kunjungan.
+Ada dua jalur pendaftaran.
+
+**Jalur A — kiosk mandiri (akun berperan `kiosk`)**
+
+1. Tamu menyetujui pernyataan pemrosesan data pribadi (UU No. 27/2022).
+2. Tamu mengisi identitas lewat **Foto KTP** (utama), **Tap KTP**, atau manual. Ketik NIK di kiosk
+   tidak mengambil data dari server; isi otomatis hanya dari foto/chip KTP.
+3. Tamu memilih bidang/pegawai, mengisi keperluan, dan mengambil foto.
+4. Data tersimpan berstatus **Menunggu** dan muncul di halaman **Antrian** resepsionis.
+5. Resepsionis memanggil, memverifikasi KTP asli, dan mengoreksi data bila perlu.
+6. Setelah verifikasi, resepsionis melakukan **Check-in** dengan tap KTP atau nomor kartu visitor.
+7. Saat pulang, resepsionis melakukan **Check-out** (tap KTP, nomor kartu, atau cari nama).
+
+**Jalur B — daftar langsung di meja (resepsionis/admin)**
+
+1. Resepsionis membuka menu **Daftar Langsung** dan mengisi form lengkap.
+2. Data diverifikasi saat itu juga; kunjungan langsung **Check-in** tanpa masuk antrian.
+3. Cocok dipakai bila kiosk rusak, tamu lansia, atau rombongan.
+4. Check-out sama seperti jalur A.
+
+Status kunjungan: `Menunggu`, `Check-in`, `Check-out`, `Ditolak`, `Batal`, `Kedaluwarsa`.
+Antrian `Menunggu` otomatis menjadi `Kedaluwarsa` setelah jam tutup layanan.
 
 ## Menjalankan dengan Docker (paling mudah)
 
@@ -74,8 +92,9 @@ backend/
   internal/secure/       enkripsi NIK (AES-256-GCM), blind index (HMAC), penyamaran
   internal/store/        query database
 frontend/
-  src/pages/             Login, FormTamu, DaftarKunjungan, Admin
-  src/components/        Kamera (webcam), ScanKTP (OCR)
+  src/pages/             Login, FormTamu (Daftar Langsung), Antrian, Kiosk, DaftarKunjungan, Admin
+  src/components/        Kamera (webcam), ScanKTP (OCR), IsianCari, LayarSiaga
+  src/formTamuData.js    susunan field KTP yang dipakai form meja dan kiosk
   scripts/salin-ocr.mjs  menyalin aset OCR ke public/ocr saat dev/build
 scripts/
   backup.sh, restore.sh  backup harian database + foto, dan pemulihannya
@@ -88,22 +107,52 @@ docs/                    panduan pengguna, instalasi/backup, skenario UAT
 
 | Metode | Path | Peran |
 |---|---|---|
-| POST | /api/auth/login | publik |
-| POST | /api/auth/logout | admin, resepsionis |
+| POST | /api/auth/login | publik (akun kiosk dicek terhadap IP allowlist) |
+| POST | /api/auth/logout, GET /api/me | admin, resepsionis, kiosk |
+| GET | /api/pengaturan/umum | admin, resepsionis, kiosk |
+| GET | /api/identitas, /api/identitas/logo | publik |
+| GET | /api/bidang, /api/pegawai?bidang_id=, /api/wilayah | admin, resepsionis, kiosk |
 | GET | /api/nik/{nik} | admin, resepsionis |
-| GET | /api/bidang, /api/pegawai?bidang_id= | admin, resepsionis |
+| POST | /api/kiosk/kunjungan (multipart `data` + `foto`) | kiosk |
+| GET | /api/antrian?tanggal=YYYY-MM-DD | admin, resepsionis |
+| POST | /api/antrian/{id}/panggil, /verifikasi, /tolak, /batal | admin, resepsionis |
+| POST | /api/kunjungan (multipart) — Daftar Langsung | admin, resepsionis |
+| GET | /api/kunjungan?dari=&sampai=&bidang_id=&status= | admin, resepsionis |
+| GET | /api/kunjungan/{id} — detail penuh, tercatat audit | admin, resepsionis |
+| POST | /api/kunjungan/{id}/checkin, /keluar | admin, resepsionis |
+| POST | /api/tap/checkin, /api/tap/checkout | admin, resepsionis |
+| GET | /api/kunjungan/{id}/foto | admin, resepsionis |
 | POST | /api/bidang, /api/pegawai, /api/pengguna | admin |
 | PUT | /api/bidang/{id}, /api/pegawai/{id}, /api/pengguna/{id} | admin |
 | GET | /api/pengguna, /api/bidang?semua=1, /api/pegawai?semua=1 | admin |
-| GET | /api/identitas, /api/identitas/logo | publik |
+| GET | /api/pengaturan, PUT /api/pengaturan | admin |
 | PUT | /api/identitas (JSON), /api/identitas/logo (multipart `logo`) | admin |
 | DELETE | /api/identitas/logo | admin |
 | POST | /api/pengguna/{id}/password | admin |
 | GET | /api/audit?dari=&sampai=&aksi=&pengguna_id=&limit=&offset=, /api/audit/aksi | admin |
-| GET | /api/kunjungan?dari=&sampai=&bidang_id=&aktif=1 | admin, resepsionis |
-| POST | /api/kunjungan (multipart: `data` JSON + `foto`) | admin, resepsionis |
-| POST | /api/kunjungan/{id}/keluar | admin, resepsionis |
-| GET | /api/kunjungan/{id}/foto | admin, resepsionis |
+
+## Peran dan pengaturan layanan
+
+| Peran | Akses |
+|---|---|
+| `admin` | Semua staf + pengguna, bidang/pegawai, pengaturan layanan, log audit, identitas Dinas |
+| `resepsionis` | Kiosk siaga, Daftar Langsung, Antrian, Daftar Kunjungan, check-in/out |
+| `kiosk` | Hanya layar persetujuan dan form mandiri; tanpa riwayat tamu, data Dukcapil, atau foto |
+
+Admin mengatur di **Admin › Pengaturan Layanan**:
+
+- **Jam tutup layanan** (bawaan `16:00` WIB). Kunjungan `Menunggu` menjadi `Kedaluwarsa` setelah jam ini.
+- **Batas diam kiosk** (bawaan 60 detik) dan **batas diam form resepsionis** (bawaan 120 detik).
+- **IP/CIDR yang diizinkan untuk akun kiosk** (kosong = tidak dibatasi). Daftar dicek saat login dan
+  pada setiap request kiosk. Isi IP publik/NAT kiosk bila aplikasi diakses lewat internet; jika kosong,
+  siapa pun yang memiliki password kiosk dapat membukanya dari mana saja.
+
+Akun kiosk dibuat dari tab yang sama (atau tab **Pengguna** dengan peran Kiosk). Satu akun kiosk dapat
+dipakai di beberapa perangkat, tetapi sebaiknya satu akun per lokasi agar pembatasan IP jelas.
+
+UID chip KTP-el tidak disimpan dalam bentuk asli: server menyimpan HMAC-SHA256 untuk pencocokan tap.
+Fitur tap selalu menyediakan jalan keluar manual (nomor kartu atau cari nama) bila UID tidak terbaca
+atau tidak cocok.
 
 ## Integrasi Dukcapil
 
@@ -171,9 +220,14 @@ Build untuk kiosk: `scripts/build-ktp-agent.sh`. Cara pasang ada di [panduan ins
 ## Pelindungan data pribadi (UU No. 27/2022)
 
 - NIK disimpan terenkripsi AES-256-GCM; pencarian memakai HMAC sehingga NIK asli tidak tersimpan polos.
-- NIK ditampilkan tersamar (`3273********0001`) di daftar kunjungan.
-- Persetujuan tamu wajib dicentang sebelum data disimpan.
-- Akses hanya untuk pengguna login, dibatasi per peran; setiap cek NIK, pencatatan, lihat foto, dan login dicatat di `audit_log`.
+- NIK, No. HP, dan tanggal lahir ditampilkan tersamar di daftar (`3273********0001`, `0812****789`, `**-**-1990`).
+  Data lengkap hanya dibuka lewat detail/verifikasi, dan setiap pembukaan dicatat sebagai `lihat_detail`.
+- UID chip KTP-el disimpan sebagai HMAC (bukan teks asli); password bcrypt; JWT HS256.
+- Persetujuan tamu wajib dicentang sebelum data disimpan. Di kiosk, persetujuan menjadi layar pertama.
+- Kiosk tidak menerima data tamu dari server: mengetik NIK tidak mengisi otomatis, dan endpoint kiosk
+  hanya mengembalikan nomor kunjungan.
+- Akses hanya untuk pengguna login, dibatasi per peran; setiap cek NIK, pencatatan, verifikasi, check-in/out,
+  lihat foto/detail, dan login dicatat di `audit_log`.
 - Login dibatasi: 5 kali gagal per username atau 20 kali per IP dalam 15 menit akan diblokir sementara (HTTP 429).
 - Logout mencabut token di server (semua perangkat pengguna ikut keluar). Pengguna yang dinonaktifkan langsung kehilangan akses.
 - IP di log audit diambil dari `X-Forwarded-For` hanya bila request datang dari proxy di `TRUSTED_PROXIES`.

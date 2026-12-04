@@ -8,11 +8,14 @@ const waktu = (t) => new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', 
 
 const TABS = [
   ['pengguna', 'Pengguna'],
+  ['layanan', 'Pengaturan Layanan'],
   ['bidang', 'Bidang'],
   ['pegawai', 'Pegawai'],
   ['audit', 'Log Audit'],
   ['identitas', 'Identitas Dinas'],
 ]
+
+const LABEL_PERAN = { admin: 'Admin', resepsionis: 'Resepsionis', kiosk: 'Kiosk' }
 
 export default function Admin() {
   const [tab, setTab] = useState('pengguna')
@@ -21,7 +24,7 @@ export default function Admin() {
       <header className="ft-head">
         <div>
           <h1>Admin</h1>
-          <p>Kelola akun petugas, bidang, pegawai tujuan, identitas Dinas, dan periksa log akses data pribadi.</p>
+          <p>Kelola akun petugas/kiosk, bidang, pegawai, pengaturan layanan, identitas Dinas, dan periksa log akses data pribadi.</p>
         </div>
       </header>
       <div className="adm-tabs" role="tablist">
@@ -31,6 +34,7 @@ export default function Admin() {
         ))}
       </div>
       {tab === 'pengguna' && <TabPengguna />}
+      {tab === 'layanan' && <TabLayanan />}
       {tab === 'bidang' && <TabBidang />}
       {tab === 'pegawai' && <TabPegawai />}
       {tab === 'audit' && <TabAudit />}
@@ -122,7 +126,7 @@ function TabPengguna() {
               <tr key={p.id}>
                 <td data-label="Nama"><b>{p.nama}</b>{p.username === saya?.username && <span className="muted"> (Anda)</span>}</td>
                 <td data-label="Username" className="mono">{p.username}</td>
-                <td data-label="Peran">{p.peran === 'admin' ? 'Admin' : 'Resepsionis'}</td>
+                <td data-label="Peran">{LABEL_PERAN[p.peran] || p.peran}</td>
                 <td data-label="Status"><Status aktif={p.aktif} /></td>
                 <td data-label="Dibuat" className="muted">{waktu(p.dibuat_pada)}</td>
                 <td className="r dk-act"><div className="actions">
@@ -149,6 +153,7 @@ function TabPengguna() {
             <Field label="Peran">
               <select value={form.peran} onChange={set('peran')}>
                 <option value="resepsionis">Resepsionis</option>
+                <option value="kiosk">Kiosk (layar mandiri)</option>
                 <option value="admin">Admin</option>
               </select>
             </Field>
@@ -158,6 +163,114 @@ function TabPengguna() {
         </Dialog>
       )}
     </section>
+  )
+}
+
+// ---------- Pengaturan Layanan ----------
+
+function TabLayanan() {
+  const [p, setP] = useState(null)
+  const [pesan, setPesan] = useState(null)
+  const [sibuk, setSibuk] = useState(false)
+  const [pengguna, setPengguna] = useState([])
+  const [akun, setAkun] = useState({ username: '', nama: '', password: '' })
+  const [errAkun, setErrAkun] = useState('')
+
+  const muatPengguna = useCallback(() => {
+    api.pengguna().then(setPengguna).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    api.pengaturan().then(setP).catch((e) => setPesan({ tipe: 'error', teks: e.message }))
+    muatPengguna()
+  }, [muatPengguna])
+
+  const set = (k) => (e) => setP({ ...p, [k]: e.target.value })
+
+  async function simpan(e) {
+    e.preventDefault()
+    setSibuk(true); setPesan(null)
+    try {
+      await api.ubahPengaturan({
+        jam_tutup: p.jam_tutup,
+        batas_diam_kiosk_dtk: Number(p.batas_diam_kiosk_dtk),
+        batas_diam_form_dtk: Number(p.batas_diam_form_dtk),
+        ip_kiosk_izin: p.ip_kiosk_izin,
+      })
+      setPesan({ tipe: 'ok', teks: 'Pengaturan layanan disimpan.' })
+    } catch (x) { setPesan({ tipe: 'error', teks: x.message }) }
+    finally { setSibuk(false) }
+  }
+
+  async function tambahAkun(e) {
+    e.preventDefault()
+    setErrAkun('')
+    try {
+      await api.tambahPengguna({ ...akun, peran: 'kiosk' })
+      setAkun({ username: '', nama: '', password: '' })
+      setPesan({ tipe: 'ok', teks: 'Akun kiosk dibuat.' })
+      muatPengguna()
+    } catch (x) { setErrAkun(x.message) }
+  }
+
+  const kiosk = pengguna.filter((u) => u.peran === 'kiosk')
+  if (!p) return <section className="card dk-card">{pesan ? <div className={`alert ${pesan.tipe}`}>{pesan.teks}</div> : 'Memuat…'}</section>
+
+  return (
+    <>
+      <section className="card ft-card">
+        <h2>Pengaturan Layanan</h2>
+        {pesan && <div className={`alert ${pesan.tipe}`}>{pesan.teks}</div>}
+        <form className="g12" onSubmit={simpan}>
+          <Field label="Jam tutup layanan (WIB)">
+            <input type="time" value={p.jam_tutup} onChange={set('jam_tutup')} required />
+          </Field>
+          <Field label="Batas diam kiosk (detik)">
+            <input type="number" min={15} max={3600} value={p.batas_diam_kiosk_dtk} onChange={set('batas_diam_kiosk_dtk')} required />
+          </Field>
+          <Field label="Batas diam form resepsionis (detik)">
+            <input type="number" min={15} max={3600} value={p.batas_diam_form_dtk} onChange={set('batas_diam_form_dtk')} required />
+          </Field>
+          <label className="f s12">
+            <span className="f-lbl">IP/CIDR yang diizinkan untuk akun kiosk</span>
+            <textarea rows={3} value={p.ip_kiosk_izin} onChange={set('ip_kiosk_izin')}
+              placeholder="Contoh: 10.10.1.50 atau 10.10.1.0/24 (pisahkan dengan koma atau baris baru)" />
+            <small className="muted">Kosong berarti tidak dibatasi. Isi dengan IP publik kiosk bila aplikasi diakses lewat internet.</small>
+          </label>
+          <p className="muted s12">Setelah jam tutup, kunjungan berstatus Menunggu otomatis menjadi Kedaluwarsa.</p>
+          <div className="row s12"><button type="submit" disabled={sibuk}>{sibuk ? 'Menyimpan…' : 'Simpan Pengaturan'}</button></div>
+        </form>
+      </section>
+
+      <section className="card dk-card">
+        <h2>Akun Kiosk</h2>
+        <p className="muted">Akun kiosk hanya bisa membuka layar persetujuan dan form mandiri. Riwayat tamu dan data Dukcapil tidak dapat diakses.</p>
+        {errAkun && <div className="alert error">{errAkun}</div>}
+        <div className="dk-table-wrap">
+          <table className="dk-table">
+            <thead><tr><th>Nama</th><th>Username</th><th>Status</th><th>Dibuat</th></tr></thead>
+            <tbody>
+              {kiosk.length === 0 && <tr className="dk-empty"><td colSpan={4}><b>Belum ada akun kiosk</b><span>Buat akun di bawah.</span></td></tr>}
+              {kiosk.map((u) => (
+                <tr key={u.id}>
+                  <td data-label="Nama"><b>{u.nama}</b></td>
+                  <td data-label="Username" className="mono">{u.username}</td>
+                  <td data-label="Status"><Status aktif={u.aktif} /></td>
+                  <td data-label="Dibuat" className="muted">{waktu(u.dibuat_pada)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <form className="g12" onSubmit={tambahAkun}>
+          <Field label="Username"><input required value={akun.username} onChange={(e) => setAkun({ ...akun, username: e.target.value })} autoComplete="off" /></Field>
+          <Field label="Nama lokasi/akun"><input required value={akun.nama} onChange={(e) => setAkun({ ...akun, nama: e.target.value })} placeholder="Kiosk Lobi Utama" /></Field>
+          <Field label="Password (min. 8 karakter)"><input required type="password" minLength={8} value={akun.password} onChange={(e) => setAkun({ ...akun, password: e.target.value })} autoComplete="new-password" /></Field>
+          <div className="row s12"><button type="submit">+ Tambah Akun Kiosk</button></div>
+        </form>
+        <p className="muted">Ubah status atau reset password akun kiosk lewat tab Pengguna.</p>
+      </section>
+    </>
   )
 }
 
@@ -277,12 +390,15 @@ function TabPegawai() {
 // ---------- Log audit ----------
 
 const LABEL_AKSI = {
-  login: 'Login', login_gagal: 'Login gagal', login_diblokir: 'Login diblokir', logout: 'Logout',
-  cek_nik: 'Cek NIK', catat_kunjungan: 'Catat kunjungan', checkout: 'Check-out', lihat_foto: 'Lihat foto',
+  login: 'Login', login_gagal: 'Login gagal', login_diblokir: 'Login diblokir', login_ditolak_ip: 'Login kiosk ditolak (IP)',
+  logout: 'Logout', cek_nik: 'Cek NIK', catat_kunjungan: 'Catat kunjungan', checkout: 'Check-out', checkin: 'Check-in',
+  lihat_foto: 'Lihat foto', lihat_detail: 'Lihat detail', panggil_antrian: 'Panggil antrian',
+  verifikasi_tamu: 'Verifikasi tamu', ditolak_kunjungan: 'Tolak kunjungan', batal_kunjungan: 'Batalkan kunjungan',
+  kedaluwarsa: 'Antrian kedaluwarsa', ubah_pengaturan: 'Ubah pengaturan layanan',
   tambah_pengguna: 'Tambah pengguna', ubah_pengguna: 'Ubah pengguna', reset_password: 'Reset password',
   tambah_bidang: 'Tambah bidang', ubah_bidang: 'Ubah bidang', tambah_pegawai: 'Tambah pegawai', ubah_pegawai: 'Ubah pegawai',
 }
-const BAHAYA = new Set(['login_gagal', 'login_diblokir', 'reset_password', 'ubah_pengguna'])
+const BAHAYA = new Set(['login_gagal', 'login_diblokir', 'login_ditolak_ip', 'reset_password', 'ubah_pengguna', 'lihat_detail'])
 const PER_HALAMAN = 50
 
 function TabAudit() {

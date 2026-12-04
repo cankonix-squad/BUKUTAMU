@@ -47,6 +47,18 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 401, "username atau password salah")
 		return
 	}
+	if p.Peran == Kiosk {
+		izin, err := s.ipKioskDibolehkan(r.Context(), r)
+		if err != nil {
+			internalErr(w, err)
+			return
+		}
+		if !izin {
+			s.Store.Audit(r.Context(), 0, "login_ditolak_ip", "pengguna", in.Username, "akun kiosk", ip)
+			writeErr(w, 403, "akun kiosk tidak diizinkan dari alamat ini")
+			return
+		}
+	}
 	s.loginUser.Reset(userKey)
 	tok, err := s.Auth.Issue(p.ID, p.Nama, p.Peran, p.TokenVersi)
 	if err != nil {
@@ -96,8 +108,8 @@ func (s *Server) createPengguna(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "password minimal 8 karakter")
 		return
 	}
-	if in.Peran != Admin && in.Peran != Resepsionis {
-		writeErr(w, 400, "peran harus admin atau resepsionis")
+	if in.Peran != Admin && in.Peran != Resepsionis && in.Peran != Kiosk {
+		writeErr(w, 400, "peran harus admin, resepsionis, atau kiosk")
 		return
 	}
 	hash, err := auth.HashPassword(in.Password)
@@ -226,10 +238,22 @@ func (s *Server) createPegawai(w http.ResponseWriter, r *http.Request) {
 
 const maxFoto = 5 << 20 // 5 MB
 
-// createKunjungan menerima multipart/form-data:
-//   - field "data": JSON {tamu:{...data KTP...}, bidang_id, pegawai_id, keperluan, instansi_asal, persetujuan_pdp}
+// createKunjungan menerima multipart/form-data untuk Jalur B (meja): data tamu
+// sudah diverifikasi petugas, sehingga kunjungan langsung berstatus check-in.
+//   - field "data": JSON {tamu:{...data KTP...}, bidang_id, pegawai_id, keperluan, instansi_asal,
+//     persetujuan_pdp, nomor_kartu, kartu_uid}
 //   - field "foto": file gambar JPEG/PNG
 func (s *Server) createKunjungan(w http.ResponseWriter, r *http.Request) {
+	s.simpanKunjungan(w, r, false)
+}
+
+// createKunjunganKiosk menerima data yang diisi tamu sendiri. Kunjungan masuk
+// antrian berstatus menunggu dan belum diverifikasi.
+func (s *Server) createKunjunganKiosk(w http.ResponseWriter, r *http.Request) {
+	s.simpanKunjungan(w, r, true)
+}
+
+func (s *Server) simpanKunjungan(w http.ResponseWriter, r *http.Request, kiosk bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxFoto+1<<20)
 	if err := r.ParseMultipartForm(maxFoto); err != nil {
 		writeErr(w, 400, "form tidak valid atau foto terlalu besar (maks 5 MB)")
@@ -243,6 +267,8 @@ func (s *Server) createKunjungan(w http.ResponseWriter, r *http.Request) {
 		Keperluan      string     `json:"keperluan"`
 		InstansiAsal   *string    `json:"instansi_asal"`
 		PersetujuanPDP bool       `json:"persetujuan_pdp"`
+		NomorKartu     string     `json:"nomor_kartu"`
+		KartuUID       string     `json:"kartu_uid"`
 	}
 	if err := json.Unmarshal([]byte(r.FormValue("data")), &in); err != nil {
 		writeErr(w, 400, "data kunjungan tidak valid")
@@ -294,21 +320,66 @@ func (s *Server) createKunjungan(w http.ResponseWriter, r *http.Request) {
 		}
 		tujuan = &v
 	}
+	nomorKartu := strings.TrimSpace(in.NomorKartu)
+	if utf8.RuneCountInString(nomorKartu) > 40 {
+		writeErr(w, 400, "nomor kartu maksimal 40 karakter")
+		return
+	}
+	var nomorPtr *string
+	if nomorKartu != "" {
+		nomorPtr = &nomorKartu
+	}
+	var uidHash []byte
+	if strings.TrimSpace(in.KartuUID) != "" {
+		uidHash = s.Store.NIK.HashUID(in.KartuUID)
+	}
+
 	c := claims(r)
-	id, err := s.Store.CreateKunjungan(r.Context(), t, store.KunjunganBaru{
-		BidangID: in.BidangID, PegawaiID: in.PegawaiID, PegawaiTujuan: tujuan, Keperluan: strings.TrimSpace(in.Keperluan),
-		InstansiAsal: in.InstansiAsal, FotoPath: fotoPath, PersetujuanPDP: true, DicatatOleh: c.UserID,
-	})
+	now := time.Now()
+	k := store.KunjunganBaru{
+		BidangID: in.BidangID, PegawaiID: in.PegawaiID, PegawaiTujuan: tujuan,
+		Keperluan: strings.TrimSpace(in.Keperluan), InstansiAsal: in.InstansiAsal,
+		FotoPath: fotoPath, PersetujuanPDP: true, DicatatOleh: c.UserID,
+		WaktuDaftar: now, KartuUIDHash: uidHash,
+	}
+	if kiosk {
+		k.Sumber, k.Status = "kiosk", "menunggu"
+	} else {
+		k.Sumber, k.Status = "meja", "checkin"
+		k.WaktuCheckin, k.WaktuVerifikasi = &now, &now
+		k.DiverifikasiOleh = &c.UserID
+		k.NomorKartu = nomorPtr
+		if uidHash != nil {
+			k.CaraCheckin = ptr("tap")
+		} else {
+			k.CaraCheckin = ptr("manual")
+		}
+	}
+	id, err := s.Store.CreateKunjungan(r.Context(), t, k)
 	if err != nil {
 		if fotoPath != nil {
 			os.Remove(filepath.Join(s.StorageDir, *fotoPath))
 		}
+		if store.IsUniqueViolation(err) {
+			writeErr(w, 409, store.ErrKartuDipakai.Error())
+			return
+		}
 		internalErr(w, err)
 		return
 	}
-	s.Store.Audit(r.Context(), c.UserID, "catat_kunjungan", "kunjungan", fmt.Sprint(id), secure.MaskNIK(t.NIK), s.clientIP(r))
-	writeJSON(w, 201, map[string]any{"id": id, "terverifikasi": t.Terverifikasi})
+	jalur := "meja"
+	if kiosk {
+		jalur = "kiosk"
+	}
+	s.Store.Audit(r.Context(), c.UserID, "catat_kunjungan", "kunjungan", fmt.Sprint(id), "sumber="+jalur, s.clientIP(r))
+	if kiosk {
+		writeJSON(w, 201, map[string]any{"id": id, "waktu_daftar": now})
+		return
+	}
+	writeJSON(w, 201, map[string]any{"id": id, "terverifikasi": t.Terverifikasi, "status": "checkin"})
 }
+
+func ptr[T any](v T) *T { return &v }
 
 // applyDukcapil menimpa data KTP dengan data resmi Dukcapil agar tidak bisa dimanipulasi.
 func applyDukcapil(t *store.Tamu, p *dukcapil.Penduduk) {
@@ -357,8 +428,13 @@ func (s *Server) listKunjungan(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	dari, sampai := rentangTanggal(q)
 	bid, _ := strconv.Atoi(q.Get("bidang_id"))
+	status := strings.TrimSpace(q.Get("status"))
+	if status != "" && !statusValid[status] {
+		writeErr(w, 400, "status kunjungan tidak valid")
+		return
+	}
 	ks, err := s.Store.ListKunjungan(r.Context(), store.FilterKunjungan{
-		Dari: dari, Sampai: sampai, BidangID: bid, HanyaAktif: q.Get("aktif") == "1",
+		Dari: dari, Sampai: sampai, BidangID: bid, Status: status, HanyaAktif: q.Get("aktif") == "1",
 	})
 	if err != nil {
 		internalErr(w, err)
@@ -370,22 +446,182 @@ func (s *Server) listKunjungan(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, ks)
 }
 
+func (s *Server) detailKunjungan(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeErr(w, 400, "id tidak valid")
+		return
+	}
+	d, err := s.Store.KunjunganDetail(r.Context(), id)
+	if isNotFound(err) {
+		writeErr(w, 404, "kunjungan tidak ditemukan")
+		return
+	}
+	if err != nil {
+		internalErr(w, err)
+		return
+	}
+	c := claims(r)
+	s.Store.Audit(r.Context(), c.UserID, "lihat_detail", "kunjungan", fmt.Sprint(id), d.NIKMasked, s.clientIP(r))
+	writeJSON(w, 200, d)
+}
+
+func (s *Server) checkinKunjungan(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeErr(w, 400, "id tidak valid")
+		return
+	}
+	var in struct {
+		NomorKartu string `json:"nomor_kartu"`
+		KartuUID   string `json:"kartu_uid"`
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&in)
+	nomor := strings.TrimSpace(in.NomorKartu)
+	var nomorPtr *string
+	if nomor != "" {
+		if utf8.RuneCountInString(nomor) > 40 {
+			writeErr(w, 400, "nomor kartu maksimal 40 karakter")
+			return
+		}
+		nomorPtr = &nomor
+	}
+	var uidHash []byte
+	if strings.TrimSpace(in.KartuUID) != "" {
+		uidHash = s.Store.NIK.HashUID(in.KartuUID)
+	}
+	cara := "manual"
+	if uidHash != nil {
+		cara = "tap"
+	}
+	err = s.Store.CheckinKunjungan(r.Context(), id, nomorPtr, uidHash, cara)
+	switch {
+	case isNotFound(err):
+		writeErr(w, 404, "kunjungan tidak ditemukan")
+		return
+	case errors.Is(err, store.ErrBelumVerifikasi):
+		writeErr(w, 409, "kunjungan belum diverifikasi petugas")
+		return
+	case errors.Is(err, store.ErrKartuDipakai):
+		writeErr(w, 409, store.ErrKartuDipakai.Error())
+		return
+	case errors.Is(err, store.ErrStatus):
+		writeErr(w, 409, "kunjungan tidak dalam status menunggu")
+		return
+	case err != nil:
+		internalErr(w, err)
+		return
+	}
+	s.Store.Audit(r.Context(), claims(r).UserID, "checkin", "kunjungan", fmt.Sprint(id), "cara="+cara, s.clientIP(r))
+	writeJSON(w, 200, map[string]any{"ok": true, "status": "checkin", "cara_checkin": cara})
+}
+
 func (s *Server) checkout(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		writeErr(w, 400, "id tidak valid")
 		return
 	}
-	if err := s.Store.CheckoutKunjungan(r.Context(), id); err != nil {
-		if isNotFound(err) {
-			writeErr(w, 404, "kunjungan tidak ditemukan atau sudah check-out")
+	var in struct {
+		KartuUID string `json:"kartu_uid"`
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&in)
+	var uidHash []byte
+	cara := "manual"
+	if strings.TrimSpace(in.KartuUID) != "" {
+		uidHash = s.Store.NIK.HashUID(in.KartuUID)
+		cara = "tap"
+	}
+	err = s.Store.CheckoutKunjungan(r.Context(), id, uidHash)
+	switch {
+	case isNotFound(err):
+		writeErr(w, 404, "kunjungan tidak ditemukan")
+		return
+	case errors.Is(err, store.ErrUIDTidakCocok):
+		writeErr(w, 409, "UID KTP tidak cocok dengan kunjungan ini; gunakan nomor kartu atau cari nama")
+		return
+	case errors.Is(err, store.ErrStatus):
+		writeErr(w, 404, "kunjungan tidak ditemukan atau belum check-in")
+		return
+	case err != nil:
+		internalErr(w, err)
+		return
+	}
+	s.Store.Audit(r.Context(), claims(r).UserID, "checkout", "kunjungan", fmt.Sprint(id), "cara="+cara, s.clientIP(r))
+	writeJSON(w, 200, map[string]any{"ok": true, "status": "checkout"})
+}
+
+func (s *Server) tapCheckin(w http.ResponseWriter, r *http.Request) {
+	uidHash, ok := s.bacaUID(w, r)
+	if !ok {
+		return
+	}
+	id, err := s.Store.KunjunganIDByUID(r.Context(), uidHash, "menunggu", awalHariWIB(time.Now()))
+	switch {
+	case isNotFound(err):
+		writeErr(w, 404, "tidak ada tamu menunggu dengan KTP ini; gunakan nomor kartu atau pilih dari antrian")
+		return
+	case errors.Is(err, store.ErrGanda):
+		writeErr(w, 409, store.ErrGanda.Error())
+		return
+	case err != nil:
+		internalErr(w, err)
+		return
+	}
+	err = s.Store.CheckinKunjungan(r.Context(), id, nil, uidHash, "tap")
+	switch {
+	case errors.Is(err, store.ErrBelumVerifikasi):
+		writeErr(w, 409, "tamu belum diverifikasi petugas; buka antrian dan verifikasi KTP asli lebih dulu")
+		return
+	case errors.Is(err, store.ErrStatus):
+		writeErr(w, 409, "kunjungan tidak dalam status menunggu")
+		return
+	case err != nil:
+		internalErr(w, err)
+		return
+	}
+	s.Store.Audit(r.Context(), claims(r).UserID, "checkin", "kunjungan", fmt.Sprint(id), "cara=tap", s.clientIP(r))
+	writeJSON(w, 200, map[string]any{"ok": true, "id": id, "status": "checkin"})
+}
+
+func (s *Server) tapCheckout(w http.ResponseWriter, r *http.Request) {
+	uidHash, ok := s.bacaUID(w, r)
+	if !ok {
+		return
+	}
+	id, err := s.Store.KunjunganIDByUID(r.Context(), uidHash, "checkin", awalHariWIB(time.Now()).AddDate(0, 0, -7))
+	switch {
+	case isNotFound(err):
+		writeErr(w, 404, "tidak ada tamu check-in dengan KTP ini; gunakan nomor kartu atau cari nama")
+		return
+	case errors.Is(err, store.ErrGanda):
+		writeErr(w, 409, store.ErrGanda.Error())
+		return
+	case err != nil:
+		internalErr(w, err)
+		return
+	}
+	if err := s.Store.CheckoutKunjungan(r.Context(), id, uidHash); err != nil {
+		if errors.Is(err, store.ErrStatus) {
+			writeErr(w, 409, "kunjungan sudah check-out")
 			return
 		}
 		internalErr(w, err)
 		return
 	}
-	s.Store.Audit(r.Context(), claims(r).UserID, "checkout", "kunjungan", fmt.Sprint(id), "", s.clientIP(r))
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	s.Store.Audit(r.Context(), claims(r).UserID, "checkout", "kunjungan", fmt.Sprint(id), "cara=tap", s.clientIP(r))
+	writeJSON(w, 200, map[string]any{"ok": true, "id": id, "status": "checkout"})
+}
+
+func (s *Server) bacaUID(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	var in struct {
+		KartuUID string `json:"kartu_uid"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&in); err != nil || strings.TrimSpace(in.KartuUID) == "" {
+		writeErr(w, 400, "UID KTP wajib dikirim")
+		return nil, false
+	}
+	return s.Store.NIK.HashUID(in.KartuUID), true
 }
 
 func (s *Server) foto(w http.ResponseWriter, r *http.Request) {

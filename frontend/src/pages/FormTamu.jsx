@@ -8,34 +8,7 @@ import LayarSiaga from '../components/LayarSiaga'
 import { agenKTP } from '../ktp'
 import { useIdentitas } from '../identitas'
 import { useWilayah, cari } from '../wilayah'
-
-const kosong = {
-  nik: '', nama: '', tempat_lahir: '', tanggal_lahir: '', jenis_kelamin: '', golongan_darah: '',
-  alamat: '', rt: '', rw: '', kelurahan: '', kecamatan: '', kabupaten_kota: '', provinsi: '',
-  agama: '', status_perkawinan: '', pekerjaan: '', kewarganegaraan: 'WNI', no_hp: '',
-}
-
-// Field KTP: [key, label, tipe/opsi, lebar kolom dari 12]
-const identitas = [
-  ['nama', 'Nama Lengkap', null, 6],
-  ['tempat_lahir', 'Tempat Lahir', null, 3],
-  ['tanggal_lahir', 'Tanggal Lahir', 'date', 3],
-  ['jenis_kelamin', 'Jenis Kelamin', ['LAKI-LAKI', 'PEREMPUAN'], 3],
-  ['golongan_darah', 'Golongan Darah', ['A', 'B', 'AB', 'O', '-'], 3],
-  ['agama', 'Agama', ['ISLAM', 'KRISTEN', 'KATHOLIK', 'HINDU', 'BUDHA', 'KHONGHUCU', 'KEPERCAYAAN TERHADAP TUHAN YME'], 3],
-  ['status_perkawinan', 'Status Perkawinan', ['BELUM KAWIN', 'KAWIN', 'CERAI HIDUP', 'CERAI MATI'], 3],
-  ['pekerjaan', 'Pekerjaan', null, 6],
-  ['kewarganegaraan', 'Kewarganegaraan', ['WNI', 'WNA'], 3],
-]
-const alamatKTP = [
-  ['alamat', 'Alamat', null, 8],
-  ['rt', 'RT', null, 2],
-  ['rw', 'RW', null, 2],
-  ['provinsi', 'Provinsi', null, 6],
-  ['kabupaten_kota', 'Kabupaten/Kota', null, 6],
-  ['kecamatan', 'Kecamatan', null, 6],
-  ['kelurahan', 'Kelurahan/Desa', null, 6],
-]
+import { kosong, identitasFields, alamatKTPFields } from '../formTamuData'
 
 const I = {
   search: 'M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z',
@@ -48,8 +21,8 @@ const I = {
   tap: 'M2 7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Zm3 2v2h4V9H5Zm14.5-1.5 1.4-1.4a9 9 0 0 1 0 11.8l-1.4-1.4a7 7 0 0 0 0-9Zm-2.1 2.1 1.4-1.4a5 5 0 0 1 0 7.6l-1.4-1.4a3 3 0 0 0 0-4.8Z',
   info: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z',
 }
-// Form dibiarkan tanpa sentuhan selama DIAM_MS, lalu hitung mundur PERINGATAN_DTK sebelum kembali ke layar siaga.
-const DIAM_MS = 2 * 60 * 1000
+// Form dibiarkan tanpa sentuhan selama batas diam (pengaturan), lalu hitung mundur PERINGATAN_DTK
+// sebelum kembali ke layar siaga.
 const PERINGATAN_DTK = 10
 
 const Ico = ({ d, size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>
@@ -74,6 +47,9 @@ export default function FormTamu() {
   const [scan, setScan] = useState(false)
   const [tapping, setTapping] = useState(false)
   const [agen, setAgen] = useState(null)
+  const [nomorKartu, setNomorKartu] = useState('')
+  const [uid, setUid] = useState('')
+  const [batasDiam, setBatasDiam] = useState(120)
   // Layar siaga = Beranda (/), form = Tamu Baru (/tamu); menu di header mengikuti alamat ini.
   const lokasi = useLocation(), pindah = useNavigate()
   const siaga = lokasi.pathname !== '/tamu'
@@ -94,6 +70,11 @@ export default function FormTamu() {
   }
 
   useEffect(() => { agenKTP.status().then(setAgen) }, [])
+  useEffect(() => {
+    api.pengaturanUmum()
+      .then((p) => { if (p.batas_diam_form_dtk >= 15) setBatasDiam(p.batas_diam_form_dtk) })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => { api.bidang().then(setBidang).catch((e) => setStatus({ tipe: 'error', pesan: e.message })) }, [])
   useEffect(() => {
@@ -154,9 +135,23 @@ export default function FormTamu() {
     }
   }
 
+  // tapUID mencatat UID kartu untuk check-in; data KTP tidak perlu dibaca ulang.
+  async function tapUID() {
+    setTapping(true); setStatus({ tipe: 'info', pesan: 'Tempelkan KTP elektronik untuk mencatat kartu check-in…' })
+    try {
+      setUid(await agenKTP.uid())
+      setStatus({ tipe: 'ok', pesan: 'UID KTP terbaca. Check-in akan dicatat sebagai tap.' })
+    } catch (e) {
+      setStatus({ tipe: 'error', pesan: e.message })
+    } finally {
+      setTapping(false)
+      agenKTP.status().then(setAgen)
+    }
+  }
+
   function reset() {
     setTamu(kosong); setTerverifikasi(false); setBidangId(''); setPegawaiNama(''); setKeperluan(''); setInstansi('')
-    setFoto(null); setSetuju(false); setKameraKey((k) => k + 1)
+    setFoto(null); setSetuju(false); setNomorKartu(''); setUid(''); setKameraKey((k) => k + 1)
   }
 
   // keSiaga mengosongkan form dan menutupnya; kamera ikut mati karena komponennya dilepas.
@@ -176,13 +171,13 @@ export default function FormTamu() {
     const mulaiUlang = () => {
       setHitung(null)
       clearTimeout(diamRef.current)
-      diamRef.current = setTimeout(() => setHitung(PERINGATAN_DTK), DIAM_MS)
+      diamRef.current = setTimeout(() => setHitung(PERINGATAN_DTK), Math.max(1000, (batasDiam - PERINGATAN_DTK) * 1000))
     }
     const ev = ['pointerdown', 'keydown', 'input', 'wheel']
     ev.forEach((e) => window.addEventListener(e, mulaiUlang, true))
     mulaiUlang()
     return () => { ev.forEach((e) => window.removeEventListener(e, mulaiUlang, true)); clearTimeout(diamRef.current) }
-  }, [siaga])
+  }, [siaga, batasDiam])
   useEffect(() => {
     if (hitung === null) return
     if (hitung <= 0) { keSiaga(); return }
@@ -204,8 +199,10 @@ export default function FormTamu() {
         keperluan,
         instansi_asal: instansi || null,
         persetujuan_pdp: setuju,
+        nomor_kartu: nomorKartu.trim(),
+        kartu_uid: uid,
       }, foto)
-      keSiaga(`Kunjungan ${tamu.nama} tercatat (No. ${r.id})${r.terverifikasi || !dc ? '' : ' — data belum terverifikasi Dukcapil'}.`)
+      keSiaga(`Kunjungan ${tamu.nama} tercatat dan langsung check-in (No. ${r.id})${r.terverifikasi || !dc ? '' : ' — data belum terverifikasi Dukcapil'}.`)
     } catch (e) {
       setStatus({ tipe: 'error', pesan: e.message })
     } finally {
@@ -237,8 +234,8 @@ export default function FormTamu() {
     <form className="ft" onSubmit={simpan}>
       <header className="ft-head">
         <div>
-          <h1>Pencatatan Tamu Baru</h1>
-          <p>{dc ? 'Cek NIK tamu ke Dukcapil, lengkapi tujuan kunjungan, lalu ambil foto tamu.' : 'Isi data tamu sesuai KTP, lengkapi tujuan kunjungan, lalu ambil foto tamu.'}</p>
+          <h1>Daftar Langsung Tamu</h1>
+          <p>{dc ? 'Cek NIK tamu ke Dukcapil, lengkapi tujuan kunjungan, verifikasi KTP asli, lalu simpan. Tamu langsung check-in.' : 'Isi data tamu sesuai KTP asli, lengkapi tujuan kunjungan, lalu simpan. Tamu langsung check-in tanpa antrian.'}</p>
         </div>
         {dc && <span className={`ft-chip ${terverifikasi ? 'ok' : ''}`}>
           <Ico size={16} d={terverifikasi ? I.check : I.info} />
@@ -276,11 +273,11 @@ export default function FormTamu() {
             <div className="ft-card-head"><span className="num">2</span><div><h3>Data KTP</h3><p>{terverifikasi ? 'Terisi otomatis dari Dukcapil dan dikunci.' : 'Isi sesuai KTP bila NIK tidak ditemukan.'}</p></div></div>
             <div className="ft-sub"><Ico size={16} d={I.id} />Identitas</div>
             <div className="g12">
-              {identitas.map(field)}
+              {identitasFields.map(field)}
               <label className="f s3"><span className="f-lbl">No. HP</span><input type="tel" value={tamu.no_hp} onChange={set('no_hp')} placeholder="08xx" /></label>
             </div>
             <div className="ft-sub"><Ico size={16} d={I.pin} />Alamat sesuai KTP</div>
-            <div className="g12">{alamatKTP.map(field)}</div>
+            <div className="g12">{alamatKTPFields.map(field)}</div>
           </section>
 
           <section className="card ft-card">
@@ -309,7 +306,26 @@ export default function FormTamu() {
           </section>
 
           <section className="card ft-card">
-            <div className="ft-card-head"><span className="num">5</span><div><h3>Persetujuan &amp; Simpan</h3></div></div>
+            <div className="ft-card-head"><span className="num">5</span><div><h3>Kartu Visitor &amp; Check-in</h3><p>Tukar KTP asli dengan kartu visitor. Boleh tap KTP atau ketik nomor kartu.</p></div></div>
+            <div className="g12">
+              <label className="f s6"><span className="f-lbl">Nomor Kartu Visitor</span>
+                <input value={nomorKartu} onChange={(e) => setNomorKartu(e.target.value)} maxLength={40} placeholder="Contoh: VISITOR 07" />
+              </label>
+              <div className="f s6">
+                <span className="f-lbl">Check-in dengan Tap KTP</span>
+                <div className="row">
+                  <button type="button" className="secondary btn-ic" onClick={tapUID} disabled={tapping}>
+                    <Ico size={18} d={I.tap} />{tapping ? 'Menunggu KTP…' : 'Tap KTP'}
+                  </button>
+                  {uid ? <span className="pill ok">UID terbaca</span> : <span className="muted">Opsional</span>}
+                </div>
+              </div>
+            </div>
+            <p className="muted">Tanpa tap, check-in dicatat manual. Nomor kartu yang masih dipakai tamu lain akan ditolak.</p>
+          </section>
+
+          <section className="card ft-card">
+            <div className="ft-card-head"><span className="num">6</span><div><h3>Persetujuan &amp; Simpan</h3></div></div>
             <label className="consent">
               <input type="checkbox" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} required />
               <span>
@@ -329,7 +345,7 @@ export default function FormTamu() {
         <div className="modal" role="alertdialog" aria-live="assertive">
           <div className="modal-box siaga-peringatan">
             <h3>Masih melayani tamu?</h3>
-            <p>Form tidak disentuh selama 2 menit. Data akan dikosongkan dan layar kembali ke awal dalam <b>{hitung}</b> detik.</p>
+            <p>Form tidak disentuh selama {Math.round(batasDiam / 60)} menit. Data akan dikosongkan dan layar kembali ke awal dalam <b>{hitung}</b> detik.</p>
             <div className="ft-actions">
               <button type="button" className="primary-lg" onClick={() => setHitung(null)}>Lanjutkan</button>
               <button type="button" className="secondary" onClick={() => keSiaga()}>Kembali ke layar awal</button>

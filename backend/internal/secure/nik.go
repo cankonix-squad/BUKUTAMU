@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"regexp"
+	"strings"
 )
 
 var nikPattern = regexp.MustCompile(`^\d{16}$`)
@@ -22,6 +23,27 @@ func MaskNIK(nik string) string {
 		return "****************"
 	}
 	return nik[:4] + "********" + nik[12:]
+}
+
+// MaskHP menampilkan 4 karakter awal dan 3 karakter akhir, contoh 0812****789.
+func MaskHP(hp string) string {
+	hp = strings.TrimSpace(hp)
+	if hp == "" {
+		return ""
+	}
+	if len(hp) < 7 {
+		return "****"
+	}
+	return hp[:4] + strings.Repeat("*", len(hp)-7) + hp[len(hp)-3:]
+}
+
+// MaskTanggalLahir hanya menampilkan tahun, contoh **-**-1990.
+func MaskTanggalLahir(tgl string) string {
+	tgl = strings.TrimSpace(tgl)
+	if len(tgl) < 10 {
+		return ""
+	}
+	return "**-**-" + tgl[:4]
 }
 
 type NIKCipher struct {
@@ -46,6 +68,21 @@ func (c *NIKCipher) Hash(nik string) []byte {
 	m := hmac.New(sha256.New, c.hashKey)
 	m.Write([]byte(nik))
 	return m.Sum(nil)
+}
+
+// HashUID menghasilkan indeks buta untuk UID chip KTP-el. UID hanya dipakai untuk
+// mencocokkan tap, sehingga tidak perlu disimpan dalam bentuk asli.
+func (c *NIKCipher) HashUID(uid string) []byte {
+	m := hmac.New(sha256.New, c.hashKey)
+	m.Write([]byte("uid:"))
+	m.Write([]byte(normalisasiUID(uid)))
+	return m.Sum(nil)
+}
+
+func normalisasiUID(uid string) string {
+	return strings.ToUpper(strings.Join(strings.FieldsFunc(uid, func(r rune) bool {
+		return r == ' ' || r == '\t' || r == ':' || r == '-' || r == '.'
+	}), ""))
 }
 
 func (c *NIKCipher) Encrypt(nik string) ([]byte, error) {

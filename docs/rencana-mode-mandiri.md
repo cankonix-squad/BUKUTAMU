@@ -1,38 +1,47 @@
-# Rencana: Mode Tamu Mandiri (belum dikerjakan)
+# Rencana dan Implementasi: Dua Jalur Pendaftaran Tamu
 
-Status: **ditunda**, disimpan sebagai rencana (4 Desember 2026).
+Status: **Tahap 1 diimplementasikan** (4 Desember 2026).
 Flowchart acuan: https://claude.ai/artifact/WdHd6FaiKj4xSQb8Rm4SWK
 
-## Alur yang disepakati
+## Keputusan yang berlaku
 
-**Di kiosk (tamu, tanpa login)**
-1. Persetujuan pemrosesan data pribadi.
-2. Identitas: Ketik NIK, Tap KTP (aktif setelah SAM Dukcapil ada), atau Foto KTP (OCR).
-   Bila gagal terbaca, tamu mengisi data diri manual. Data disimpan berstatus *Belum diverifikasi*.
-3. Tujuan kunjungan (bidang, pegawai, keperluan).
-4. Foto tamu.
-5. Simpan, lalu kunjungan masuk antrian berstatus **Menunggu**.
+Ada dua jalur pendaftaran:
 
-**Di meja resepsionis**
-6. Panggil tamu dari antrian.
-7. Verifikasi dengan KTP asli dan Dukcapil (sesuai, atau perbaiki/**Ditolak**).
-8. Konfirmasi ke pegawai yang dituju (bisa **Batal**).
-9. Tukar KTP dengan kartu visitor: resepsionis memilih atau mengetik nomor kartu (mis. VISITOR 07), lalu status menjadi **Check-in**.
-10. Tamu menukar kartu visitor dengan KTP: resepsionis mengetik nomor kartu, lalu status menjadi **Check-out**.
-11. Rekap akhir layanan: cocokkan KTP yang masih dipegang dengan tamu yang belum check-out.
+- **Jalur A (kiosk)**: akun berperan `kiosk` → persetujuan PDP → identitas (Foto KTP utama, Tap KTP,
+  manual) → tujuan dan foto → status **Menunggu** → resepsionis panggil → verifikasi KTP asli →
+  check-in (tap/nomor kartu) → check-out.
+- **Jalur B (meja/daftar langsung)**: resepsionis mengisi form lengkap dan memverifikasi saat itu juga →
+  langsung **Check-in** tanpa antrian.
 
-Kartu visitor untuk saat ini bernomor manual, **tanpa NFC/RFID dan tanpa reader**. RFID bisa ditambahkan nanti.
+Catatan penting yang berbeda dari rencana awal:
 
-## Pekerjaan aplikasi yang dibutuhkan
+- Kiosk memakai **akun berperan `kiosk`** dengan pembatasan IP, bukan tanpa login.
+- Mengetik NIK di kiosk **tidak** mengambil data dari server; isi otomatis hanya dari Foto KTP atau Tap KTP.
+- Kartu visitor tetap manual (bukan NFC). Tap KTP memakai UID chip KTP-el, disimpan sebagai HMAC.
+- Fitur tap selalu punya jalan keluar manual: nomor kartu visitor atau cari nama.
 
-- Mode kiosk tanpa login, dengan pembatasan akses (hanya membuat kunjungan, tanpa melihat data lain).
-- Halaman **Antrian** untuk resepsionis.
-- Status kunjungan: Menunggu, Check-in, Check-out, Ditolak, Batal, Kedaluwarsa (antrian lewat hari).
-- Master nomor kartu visitor dan pencatatan kartu per kunjungan (kartu tidak boleh dipakai dua kunjungan aktif).
-- Rekap akhir layanan.
-- Pembaruan panduan pengguna, panduan instalasi, dan skenario UAT.
+## Status kunjungan
 
-## Catatan
+`Menunggu`, `Check-in`, `Check-out`, `Ditolak`, `Batal`, `Kedaluwarsa`.
 
-- Alur di proposal Cankonix menyebut kiosk dioperasikan resepsionis. Proposal perlu diselaraskan dengan alur mandiri ini.
-- Perlu dicek apakah ada surat edaran Dukcapil yang melarang menahan KTP-el.
+Transisi: `Menunggu → Check-in | Ditolak | Batal | Kedaluwarsa`; `Check-in → Check-out`.
+Antrian Menunggu otomatis menjadi Kedaluwarsa setelah jam tutup layanan (bawaan 16.00 WIB).
+
+## Implementasi Tahap 1
+
+- Migrasi `006_dua_jalur.sql`: peran kiosk, status/sumber/waktu/cara check-in/UID hash/nomor kartu/
+  verifikasi/panggilan pada `kunjungan`, tabel `pengaturan_layanan`.
+- Endpoint kiosk, antrian, verifikasi, tolak/batal, check-in/out (UID atau nomor kartu), Daftar Langsung.
+- Masking NIK/HP/tanggal lahir di server; detail penuh hanya lewat endpoint detail yang diaudit.
+- Pembatasan IP akun kiosk saat login dan pada setiap request kiosk.
+- Halaman Kiosk, Antrian, Daftar Langsung, Daftar Kunjungan (detail + tap check-out), dan
+  Admin › Pengaturan Layanan (termasuk pembuatan akun kiosk).
+- Job kedaluwarsa antrian harian.
+- Dokumen: `README.md`, `docs/panduan-pengguna.md`, `docs/skenario-uat.md`.
+
+## Tahap berikutnya (belum dikerjakan)
+
+- Rekap tutup layanan dan ekspor (ekspor tanpa masking hanya Admin, wajib alasan, dicatat).
+- Enkripsi foto KTP dan No. HP (menunggu keputusan).
+- Integrasi Dukcapil/SAM (data chip KTP-el).
+- Notifikasi ke pegawai yang dituju.

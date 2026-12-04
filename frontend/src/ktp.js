@@ -22,6 +22,20 @@ export const agenKTP = {
     if (!r.ok) throw new Error(body.error || `Gagal membaca KTP (${r.status})`)
     return body
   },
+  // uid membaca UID chip KTP-el saja (tanpa data demografi). Dipakai untuk mencatat
+  // check-in/check-out dan tetap berfungsi sebelum SAM Dukcapil tersedia.
+  async uid() {
+    let r
+    try {
+      r = await fetch(`${AGENT}/uid`, { method: 'POST', signal: AbortSignal.timeout(25000) })
+    } catch {
+      throw new Error('Agen card reader tidak berjalan di komputer ini. Jalankan ktp-agent lalu coba lagi.')
+    }
+    const body = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(body.error || `Gagal membaca UID KTP (${r.status})`)
+    if (!body.uid) throw new Error('UID KTP tidak terbaca. Coba tempelkan ulang kartu.')
+    return body.uid
+  },
 }
 
 // ---------- OCR ----------

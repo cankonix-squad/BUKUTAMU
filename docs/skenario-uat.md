@@ -1,10 +1,10 @@
 # Skenario UAT Buku Tamu Digital
 
 Dipakai pada tahap **4. Uji coba** sebelum BAST. Setiap skenario diberi hasil **Lulus/Gagal** dan paraf penguji.
-Integrasi resmi Dukcapil dan pembacaan chip KTP-el (tahap 5) dicatat terpisah. Selama prasyarat eksternalnya
+Integrasi resmi Dukcapil dan pembacaan data chip KTP-el (tahap 5) dicatat terpisah. Selama prasyarat eksternalnya
 belum tersedia, keduanya diuji dalam mode uji.
 
-Tahap ini memakai `DUKCAPIL_MODE=off` (tanpa Dukcapil). Skenario Dukcapil (C9 dan C10) baru diuji setelah PKS,
+Tahap ini memakai `DUKCAPIL_MODE=off` (tanpa Dukcapil). Skenario Dukcapil baru diuji setelah PKS,
 atau di server uji dengan `DUKCAPIL_MODE=mock` memakai NIK `3273010101900001` (BUDI SANTOSO) dan `3273024505950002` (SITI RAHAYU).
 
 Lokasi: __________________  Tanggal: ____ / ____ / 20____
@@ -16,69 +16,109 @@ Lokasi: __________________  Tanggal: ____ / ____ / 20____
 | A1 | Nyalakan kiosk | Windows login otomatis, Edge terbuka layar penuh di halaman login aplikasi | | |
 | A2 | Sentuh kolom username dan password | Keyboard layar muncul; semua tombol mudah disentuh dengan jari | | |
 | A3 | Akses alamat aplikasi | Terbuka lewat **HTTPS** tanpa peringatan sertifikat | | |
-| A4 | Webcam | Setelah login tampil layar siaga dan lampu webcam mati; setelah **Mulai Pencatatan Tamu**, gambar kamera tampil di kartu Foto Tamu | | |
-| A7 | Biarkan form tanpa sentuhan 2 menit | Muncul peringatan hitung mundur 10 detik; **Lanjutkan** mempertahankan isi form; bila dibiarkan, form kosong dan kembali ke layar siaga dengan kamera mati | | |
-| A5 | Card reader | Status: "Card reader terhubung" (mode resmi) atau "Card reader siap (mode uji)" | | |
+| A4 | Login akun kiosk | Langsung tampil layar **Persetujuan Pemrosesan Data Pribadi**; tidak ada menu riwayat/audit | | |
+| A5 | Card reader | Status reader tampil di form kiosk; UID terbaca | | |
 | A6 | Cabut lalu pasang kembali USB reader, muat ulang halaman | Status berubah sesuai kondisi reader tanpa restart | | |
+| A7 | Biarkan form kiosk tanpa sentuhan selama batas diam (bawaan 60 detik) | Muncul peringatan hitung mundur 10 detik; bila dibiarkan, data kosong dan kembali ke persetujuan | | |
 
 ## B. Login dan akses per peran
 
 | No | Skenario | Hasil yang diharapkan | Hasil | Paraf |
 |---|---|---|---|---|
-| B1 | Login resepsionis dengan password benar | Masuk ke Tamu Baru; menu Admin tidak terlihat | | |
-| B2 | Resepsionis membuka `/admin` langsung | Diarahkan kembali ke Tamu Baru | | |
+| B1 | Login resepsionis dengan password benar | Masuk ke layar siaga; menu Admin tidak terlihat | | |
+| B2 | Resepsionis membuka `/admin` langsung | Diarahkan kembali ke halaman staf | | |
 | B3 | Login admin | Menu Admin terlihat | | |
-| B4 | Password salah 5 kali | Login diblokir sementara; tercatat di Log Audit | | |
-| B5 | Tutup browser, buka lagi | Harus login ulang | | |
-| B6 | Admin menonaktifkan akun resepsionis yang sedang login | Resepsionis langsung keluar saat melakukan aksi berikutnya | | |
+| B4 | Login kiosk, lalu buka `/kunjungan` atau `/antrian` | Diarahkan ke `/kiosk`; endpoint riwayat/data tamu menolak (403) | | |
+| B5 | Akun kiosk dibatasi IP (daftar IP diisi), login dari IP lain | Login ditolak; tercatat `login_ditolak_ip` di Log Audit | | |
+| B6 | Akun kiosk tanpa batasan IP (daftar kosong), login dari jaringan lain | Login berhasil | | |
+| B7 | Password salah 5 kali | Login diblokir sementara; tercatat di Log Audit | | |
+| B8 | Tutup browser, buka lagi | Harus login ulang | | |
+| B9 | Admin menonaktifkan akun resepsionis yang sedang login | Resepsionis langsung keluar saat melakukan aksi berikutnya | | |
 
-## C. Pencatatan tamu
+## C. Kiosk mandiri
 
 | No | Skenario | Hasil yang diharapkan | Hasil | Paraf |
 |---|---|---|---|---|
-| C1 | Ketik NIK baru, sentuh Cari | Pesan "NIK belum pernah tercatat"; data diisi manual | | |
-| C2 | Ketik NIK tamu yang pernah berkunjung, sentuh Cari | Data dan No. HP terisi dari kunjungan sebelumnya dan masih bisa diubah | | |
-| C3 | Foto KTP (potret atau unggah) | NIK dan data terbaca; petugas bisa mengoreksi sebelum dipakai | | |
+| C1 | Buka kiosk, baca pernyataan persetujuan | Tombol **Setuju dan Mulai** nonaktif sampai kotak persetujuan dicentang | | |
+| C2 | Ketik 16 digit NIK milik tamu yang pernah datang, tanpa menekan tombol cari | Tidak ada data yang terisi otomatis; tidak ada panggilan ke server untuk mencari NIK | | |
+| C3 | Foto KTP (potret atau unggah) | NIK dan data terbaca di form; tamu dapat mengoreksi | | |
 | C4 | Foto KTP saat kiosk tanpa internet publik | OCR tetap berjalan (aset dari server aplikasi) | | |
-| C5 | Tap KTP (mode uji agen) | Data KTP terisi ke form | | |
-| C6 | Pilih bidang, ketik nama pegawai | Saran nama hanya dari bidang tersebut; nama di luar data master tetap bisa disimpan dan tampil di Daftar Kunjungan | | |
-| C7 | Simpan tanpa foto atau tanpa persetujuan | Ditolak dengan pesan yang jelas | | |
-| C8 | Simpan lengkap | Tersimpan; kembali ke layar siaga dengan pesan sukses; muncul di Daftar Kunjungan | | |
-| C9 | *(setelah PKS / mode mock)* Ketik NIK terdaftar, Cek Dukcapil | Data KTP terisi dan terkunci, label Terverifikasi | | |
-| C10 | *(setelah PKS / mode mock)* Ketik NIK tidak terdaftar | Pesan tidak ditemukan; disimpan berlabel Manual | | |
-| C11 | Ketik provinsi "jawa barat", lalu pilih kabupaten/kota, kecamatan, dan kelurahan | Setiap daftar hanya berisi wilayah di bawah pilihan sebelumnya; nama dirapikan ke penulisan baku | | |
+| C5 | Tap KTP saat data chip belum tersedia | UID terbaca; pesan meminta memakai Foto KTP atau isi manual | | |
+| C6 | Pilih bidang, isi keperluan, ambil foto, kirim | Muncul "Silakan menunggu panggilan resepsionis"; data masuk Antrian status **Menunggu** | | |
+| C7 | Kirim tanpa foto atau data wajib | Ditolak dengan pesan yang jelas | | |
+| C8 | Selesai kirim, diamkan layar | Kembali ke layar persetujuan otomatis | | |
+| C9 | Periksa respons jaringan endpoint `/api/kiosk/kunjungan` | Hanya berisi nomor kunjungan dan waktu daftar; tidak ada data identitas | | |
 
-## D. Daftar kunjungan dan check-out
+## D. Daftar Langsung (meja)
 
 | No | Skenario | Hasil yang diharapkan | Hasil | Paraf |
 |---|---|---|---|---|
-| D1 | Buka Daftar Kunjungan | Ringkasan total, masih di lokasi, dan sudah check-out sesuai data | | |
-| D2 | Cari nama; filter bidang dan tanggal | Hasil sesuai filter | | |
-| D3 | Centang "Masih di lokasi" | Hanya tamu yang belum check-out | | |
-| D4 | Check-out | Waktu keluar tercatat; tamu hilang dari "Masih di lokasi" | | |
-| D5 | Lihat Foto | Foto tampil; aksi tercatat di Log Audit | | |
-| D6 | Kolom NIK | Selalu tersamar (`3273********0001`) | | |
+| D1 | Resepsionis mengisi form lengkap dan menyimpan | Kunjungan langsung berstatus **Check-in**; tidak muncul di Antrian | | |
+| D2 | Isi nomor kartu visitor `VISITOR 07`, simpan | Nomor kartu tercatat pada kunjungan | | |
+| D3 | Simpan kunjungan kedua dengan nomor kartu yang sama saat kunjungan pertama masih check-in | Ditolak: nomor kartu masih dipakai | | |
+| D4 | Tap KTP saat check-in meja | Check-in tercatat dengan cara **tap** | | |
+| D5 | Tap KTP tidak tersedia, check-in manual | Check-in tetap berhasil dengan cara **manual** | | |
+| D6 | Simpan tanpa persetujuan PDP | Ditolak | | |
 
-## E. Admin
-
-| No | Skenario | Hasil yang diharapkan | Hasil | Paraf |
-|---|---|---|---|---|
-| E1 | Tambah dan ubah pengguna; reset password | Berhasil; pengguna terkait keluar dari semua perangkat | | |
-| E2 | Admin mencoba menonaktifkan akunnya sendiri | Ditolak | | |
-| E3 | Tambah bidang dan pegawai; nonaktifkan bidang | Bidang nonaktif tidak muncul di form tamu | | |
-| E4 | Identitas Dinas: ubah nama, unggah logo PNG | Halaman login, header, dan pernyataan persetujuan berubah | | |
-| E5 | Unggah logo > 512 KB atau berformat SVG | Ditolak dengan pesan | | |
-| E6 | Log Audit dengan filter tanggal, aksi, dan pengguna | Catatan sesuai filter; tersedia halaman berikutnya | | |
-
-## F. Keamanan data dan backup
+## E. Antrian dan verifikasi
 
 | No | Skenario | Hasil yang diharapkan | Hasil | Paraf |
 |---|---|---|---|---|
-| F1 | Periksa tabel kunjungan di database | NIK tersimpan terenkripsi, tidak dalam bentuk teks biasa | | |
-| F2 | Jalankan `scripts/backup.sh` | Folder backup berisi `db.dump`, `foto.tar.gz`, dan `SHA256SUMS`; log "selesai" | | |
-| F3 | Pulihkan backup ke server uji dengan `scripts/restore.sh` | Data dan foto kembali utuh; NIK terbaca | | |
-| F4 | Jadwal cron backup | Terpasang dan berjalan pada hari berikutnya | | |
-| F5 | Salinan kunci `.env` | Tersimpan di media terpisah milik Dinas | | |
+| E1 | Buka Antrian setelah tamu kiosk mengirim data | Tamu muncul, urut kedatangan, NIK tersamar | | |
+| E2 | Sentuh **Panggil** | Waktu panggilan tercatat; aksi masuk Log Audit | | |
+| E3 | Sentuh **Verifikasi**, cocokkan dengan KTP asli, simpan | Data tersimpan; label Terverifikasi muncul; aksi `verifikasi_tamu` tercatat | | |
+| E4 | Ubah NIK di dialog verifikasi | NIK tidak dapat diubah (hanya baca) | | |
+| E5 | Check-in sebelum verifikasi | Ditolak dengan pesan "belum diverifikasi" | | |
+| E6 | Check-in dengan nomor kartu | Status menjadi **Check-in**; tamu hilang dari Antrian | | |
+| E7 | Check-in dengan tap KTP | Cara check-in tercatat **tap**; UID tidak ditampilkan di UI | | |
+| E8 | **Tolak** tanpa alasan | Ditolak; alasan wajib diisi | | |
+| E9 | **Tolak** dengan alasan | Status **Ditolak**; alasan tercatat di Log Audit | | |
+| E10 | **Batal** | Status **Batal** | | |
+| E11 | Tap KTP untuk check-in saat UID tidak ditemukan | Pesan jelas; petugas dapat memakai nomor kartu/daftar | | |
+
+## F. Check-out dan daftar kunjungan
+
+| No | Skenario | Hasil yang diharapkan | Hasil | Paraf |
+|---|---|---|---|---|
+| F1 | Buka Daftar Kunjungan | Ringkasan total, menunggu, masih di lokasi, dan check-out sesuai data | | |
+| F2 | Cari nama, NIK tersamar, atau nomor kartu; filter bidang/status/tanggal | Hasil sesuai filter | | |
+| F3 | Kolom NIK, No. HP, tanggal lahir | Selalu tersamar (`3273********0001`, `0812****789`, `**-**-1990`) | | |
+| F4 | Sentuh **Detail** | Data lengkap tampil; aksi `lihat_detail` tercatat di Log Audit | | |
+| F5 | Check-out manual | Status **Check-out**, waktu keluar tercatat | | |
+| F6 | Check-out dengan tap KTP | Berhasil; cara tap tercatat | | |
+| F7 | Check-out tap dengan KTP berbeda | Ditolak dengan pesan UID tidak cocok; data tidak berubah | | |
+| F8 | Check-out dengan KTP yang belum pernah dicatat UID-nya | Berhasil; UID disimpan untuk pemakaian berikutnya | | |
+| F9 | Lihat Foto | Foto tampil; aksi `lihat_foto` tercatat di Log Audit | | |
+| F10 | Biarkan antrian melewati jam tutup layanan | Status Menunggu berubah menjadi **Kedaluwarsa** | | |
+
+## G. Admin dan pengaturan layanan
+
+| No | Skenario | Hasil yang diharapkan | Hasil | Paraf |
+|---|---|---|---|---|
+| G1 | Tambah dan ubah pengguna; reset password | Berhasil; pengguna terkait keluar dari semua perangkat | | |
+| G2 | Admin mencoba menonaktifkan akunnya sendiri | Ditolak | | |
+| G3 | Buat akun kiosk dari Pengaturan Layanan | Akun berperan Kiosk muncul di daftar; bisa login ke `/kiosk` | | |
+| G4 | Ubah jam tutup, batas diam kiosk, batas diam form | Tersimpan; perilaku aplikasi mengikuti nilai baru | | |
+| G5 | Isi daftar IP kiosk dengan IP perangkat kiosk | Kiosk dari IP tersebut bisa login; IP lain ditolak | | |
+| G6 | Kosongkan daftar IP kiosk | Login kiosk dari mana saja diperbolehkan | | |
+| G7 | Isi IP/CIDR tidak valid | Ditolak dengan pesan yang jelas | | |
+| G8 | Tambah bidang dan pegawai; nonaktifkan bidang | Bidang nonaktif tidak muncul di form tamu | | |
+| G9 | Identitas Dinas: ubah nama, unggah logo PNG | Halaman login, header, dan pernyataan persetujuan berubah | | |
+| G10 | Unggah logo > 512 KB atau berformat SVG | Ditolak dengan pesan | | |
+| G11 | Log Audit dengan filter tanggal, aksi, dan pengguna | Catatan sesuai filter; tersedia halaman berikutnya | | |
+
+## H. Keamanan data dan backup
+
+| No | Skenario | Hasil yang diharapkan | Hasil | Paraf |
+|---|---|---|---|---|
+| H1 | Periksa tabel kunjungan di database | NIK tersimpan terenkripsi, tidak dalam bentuk teks biasa | | |
+| H2 | Periksa kolom `kartu_uid_hash` | Berisi hash (BYTEA), bukan UID KTP asli | | |
+| H3 | Panggil endpoint daftar kunjungan/antrian dengan akun staf | Tidak ada NIK/No. HP/tanggal lahir penuh di respons | | |
+| H4 | Panggil endpoint kiosk dari akun resepsionis | Ditolak (403) | | |
+| H5 | Panggil endpoint riwayat/NIK dari akun kiosk | Ditolak (403) | | |
+| H6 | Jalankan `scripts/backup.sh` | Folder backup berisi `db.dump`, `foto.tar.gz`, dan `SHA256SUMS`; log "selesai" | | |
+| H7 | Pulihkan backup ke server uji dengan `scripts/restore.sh` | Data dan foto kembali utuh; NIK terbaca | | |
+| H8 | Salinan kunci `.env` | Tersimpan di media terpisah milik Dinas | | |
 
 ## Catatan dan tindak lanjut
 

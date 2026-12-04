@@ -1,9 +1,13 @@
 package api
 
 import (
+	"context"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/dsdabm-bandung/buku-tamu/backend/internal/auth"
 )
 
 func TestLoginLimiter(t *testing.T) {
@@ -59,5 +63,74 @@ func TestClientIP(t *testing.T) {
 	}
 	if _, err := ParseTrustedProxies("x.y"); err == nil {
 		t.Error("CIDR tidak valid harus error")
+	}
+}
+
+func TestParseIPList(t *testing.T) {
+	daftar, err := ParseIPList("192.168.1.10\n10.0.0.0/8, ::1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !IPDiizinkan("192.168.1.10", daftar) || !IPDiizinkan("10.2.3.4", daftar) || !IPDiizinkan("::1", daftar) {
+		t.Fatal("IP yang diizinkan tidak dikenali")
+	}
+	if IPDiizinkan("192.168.1.11", daftar) {
+		t.Fatal("IP di luar daftar tidak boleh diizinkan")
+	}
+	if !IPDiizinkan("203.0.113.9", nil) {
+		t.Fatal("daftar kosong berarti tidak dibatasi")
+	}
+	if _, err := ParseIPList("bukan-ip"); err == nil {
+		t.Fatal("IP tidak valid harus error")
+	}
+}
+
+func TestRoleGuards(t *testing.T) {
+	secret := []byte("01234567890123456789012345678901")
+	m := auth.NewManager(secret)
+	peran := map[int]string{10: "kiosk", 11: "resepsionis", 12: "admin"}
+	tok := map[string]string{}
+	for id, p := range peran {
+		v, err := m.Issue(id, p, p, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tok[p] = v
+	}
+	s := &Server{Auth: m}
+	s.Auth.Check = func(_ context.Context, uid, _ int) (string, error) { return peran[uid], nil }
+	h := s.Routes()
+
+	panggil := func(metode, path, peran string) int {
+		r := httptest.NewRequest(metode, path, nil)
+		if peran != "" {
+			r.Header.Set("Authorization", "Bearer "+tok[peran])
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+
+	kasus := []struct {
+		metode, path, peran string
+		mau                 int
+	}{
+		{"GET", "/api/kunjungan", "", http.StatusUnauthorized},
+		{"GET", "/api/kunjungan", "kiosk", http.StatusForbidden},
+		{"GET", "/api/nik/3273010101900001", "kiosk", http.StatusForbidden},
+		{"GET", "/api/audit", "kiosk", http.StatusForbidden},
+		{"GET", "/api/pengguna", "kiosk", http.StatusForbidden},
+		{"GET", "/api/pengaturan", "kiosk", http.StatusForbidden},
+		{"GET", "/api/pengaturan", "resepsionis", http.StatusForbidden},
+		{"PUT", "/api/pengaturan", "resepsionis", http.StatusForbidden},
+		{"POST", "/api/antrian/1/panggil", "kiosk", http.StatusForbidden},
+		{"POST", "/api/kiosk/kunjungan", "resepsionis", http.StatusForbidden},
+		{"GET", "/api/me", "admin", http.StatusOK},
+		{"GET", "/api/me", "resepsionis", http.StatusOK},
+	}
+	for _, k := range kasus {
+		if got := panggil(k.metode, k.path, k.peran); got != k.mau {
+			t.Errorf("%s %s sebagai %q = %d, mau %d", k.metode, k.path, k.peran, got, k.mau)
+		}
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"github.com/dsdabm-bandung/buku-tamu/backend/internal/dukcapil"
 	"github.com/dsdabm-bandung/buku-tamu/backend/internal/secure"
 	"github.com/dsdabm-bandung/buku-tamu/backend/internal/store"
+	"github.com/dsdabm-bandung/buku-tamu/backend/internal/waktu"
 )
 
 func main() {
@@ -71,6 +73,7 @@ func main() {
 	if cfg.RetentionDays > 0 {
 		go retensi(ctx, st, cfg)
 	}
+	go kedaluwarsaAntrian(ctx, st)
 
 	go func() {
 		log.Printf("server berjalan di %s", cfg.Addr)
@@ -99,6 +102,47 @@ func seedAdmin(ctx context.Context, st *store.Store, cfg *config.Config) error {
 	}
 	log.Printf("membuat akun admin awal: %s", cfg.AdminUsername)
 	return st.CreatePengguna(ctx, cfg.AdminUsername, "Administrator", hash, "admin")
+}
+
+// kedaluwarsaAntrian mengubah antrian yang masih menunggu menjadi kedaluwarsa
+// setelah jam tutup layanan (WIB). Diperiksa setiap 5 menit dan saat mulai.
+func kedaluwarsaAntrian(ctx context.Context, st *store.Store) {
+	run := func() {
+		p, err := st.Pengaturan(ctx)
+		if err != nil {
+			log.Printf("kedaluwarsa: %v", err)
+			return
+		}
+		now := time.Now()
+		tutup, err := waktu.JamHariIni(now, p.JamTutup)
+		if err != nil {
+			log.Printf("kedaluwarsa: jam tutup %q tidak valid: %v", p.JamTutup, err)
+			return
+		}
+		if now.Before(tutup) {
+			return
+		}
+		n, err := st.KedaluwarsakanAntrian(ctx, now)
+		if err != nil {
+			log.Printf("kedaluwarsa: %v", err)
+			return
+		}
+		if n > 0 {
+			log.Printf("kedaluwarsa: %d kunjungan menunggu ditutup", n)
+			st.Audit(ctx, 0, "kedaluwarsa", "kunjungan", "", fmt.Sprintf("%d kunjungan menunggu kedaluwarsa", n), "")
+		}
+	}
+	run()
+	t := time.NewTicker(5 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			run()
+		}
+	}
 }
 
 // retensi menghapus data kunjungan yang melewati masa simpan, sekali sehari (prinsip minimisasi UU PDP).

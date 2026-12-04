@@ -44,8 +44,20 @@ export const api = {
   wilayah: (params) => must(request('/api/wilayah?' + new URLSearchParams(params))),
   pegawai: (bidangId) => must(request(`/api/pegawai?bidang_id=${bidangId || 0}`)),
   kunjungan: (params) => must(request('/api/kunjungan?' + new URLSearchParams(params))),
-  checkout: (id) => must(json('POST', `/api/kunjungan/${id}/keluar`)),
+  detailKunjungan: (id) => must(request(`/api/kunjungan/${id}`)),
+  checkout: (id, data) => must(json('POST', `/api/kunjungan/${id}/keluar`, data)),
+  checkin: (id, data) => must(json('POST', `/api/kunjungan/${id}/checkin`, data)),
   foto: (id) => must(request(`/api/kunjungan/${id}/foto`)),
+  antrian: (params) => must(request('/api/antrian?' + new URLSearchParams(params))),
+  panggil: (id) => must(json('POST', `/api/antrian/${id}/panggil`)),
+  verifikasi: (id, data) => must(json('POST', `/api/antrian/${id}/verifikasi`, data)),
+  tolak: (id, alasan) => must(json('POST', `/api/antrian/${id}/tolak`, { alasan })),
+  batal: (id, alasan) => must(json('POST', `/api/antrian/${id}/batal`, { alasan })),
+  tapCheckin: (uid) => must(json('POST', '/api/tap/checkin', { kartu_uid: uid })),
+  tapCheckout: (uid) => must(json('POST', '/api/tap/checkout', { kartu_uid: uid })),
+  pengaturanUmum: () => must(request('/api/pengaturan/umum')),
+  pengaturan: () => must(request('/api/pengaturan')),
+  ubahPengaturan: (d) => must(json('PUT', '/api/pengaturan', d)),
   // ---- admin ----
   semuaBidang: () => must(request('/api/bidang?semua=1')),
   tambahBidang: (d) => must(json('POST', '/api/bidang', d)),
@@ -72,5 +84,11 @@ export const api = {
     fd.append('data', JSON.stringify(data))
     if (fotoBlob) fd.append('foto', fotoBlob, 'foto.jpg')
     return must(request('/api/kunjungan', { method: 'POST', body: fd }))
+  },
+  kunjunganKiosk: (data, fotoBlob) => {
+    const fd = new FormData()
+    fd.append('data', JSON.stringify(data))
+    if (fotoBlob) fd.append('foto', fotoBlob, 'foto.jpg')
+    return must(request('/api/kiosk/kunjungan', { method: 'POST', body: fd }))
   },
 }
