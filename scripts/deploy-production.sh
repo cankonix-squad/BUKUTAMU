@@ -9,6 +9,16 @@ flock -w 900 9
 RELEASE="$BASE/releases/$SHA"
 export RELEASE_SHA="$SHA"
 compose() { docker compose --env-file "$BASE/shared/.env" -f "$RELEASE/docker-compose.prod.yml" "$@"; }
+# TRUSTED_PROXIES: bila belum diisi di shared/.env, deteksi subnet jaringan
+# internal Compose (hop nginx) dan cankonix-proxy (hop Traefik) dari Docker.
+if ! grep -qE '^TRUSTED_PROXIES=.+' "$BASE/shared/.env"; then
+  subnet() { docker network inspect "$1" --format '{{range .IPAM.Config}}{{.Subnet}},{{end}}' 2>/dev/null || true; }
+  deteksi="127.0.0.1,$(subnet bukutamu_internal)$(subnet cankonix-proxy)"
+  deteksi="${deteksi%,}"
+  [[ "$deteksi" == *,*,* ]] || { echo "TRUSTED_PROXIES tidak dapat dideteksi: $deteksi" >&2; exit 1; }
+  export TRUSTED_PROXIES="$deteksi"
+  echo "TRUSTED_PROXIES (deteksi otomatis): $TRUSTED_PROXIES"
+fi
 compose config --quiet
 previous=$(cat "$BASE/current-sha" 2>/dev/null || true)
 rollback() {
