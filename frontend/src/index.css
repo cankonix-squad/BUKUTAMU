@@ -489,3 +489,9 @@ button, a, select, label.inline, input[type="checkbox"] { touch-action: manipula
 .ak-aksi { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 16px; }
 .ak-aksi p { margin: 0; }
 .ak-card .dk-table th:first-child, .ak-card .dk-table td:first-child { padding-left: 20px; }
+
+/* Input password dengan tombol mata (Pengaturan Layanan) */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { width: 100%; box-sizing: border-box; padding-right: 44px; }
+.pw-mata { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: none !important; border: none; color: var(--muted); padding: 6px; display: grid; place-items: center; cursor: pointer; }
+.pw-mata:hover { color: var(--primary-dark); }

@@ -2,6 +2,23 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, session } from '@shared/api'
 import { logoGagal, muatUlangIdentitas, useIdentitas } from '@shared/identitas'
 
+const IcMata = (buka) => buka
+  ? <path d="M12 5C6.5 5 2.7 9.4 1.5 12c1.2 2.6 5 7 10.5 7s9.3-4.4 10.5-7C21.3 9.4 17.5 5 12 5Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Z" />
+  : <path d="M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3.3-3.3A11 11 0 0 1 12 19C6.5 19 2.7 14.6 1.5 12a14 14 0 0 1 4-4.9L2.3 3.7ZM12 5c5.5 0 9.3 4.4 10.5 7a14 14 0 0 1-2.9 3.9l-3.7-3.7A4 4 0 0 0 11.8 8L9.2 5.4C10.1 5.1 11 5 12 5Zm-3.9 5.5a4 4 0 0 0 5.4 5.4l-5.4-5.4Z" />
+
+function InputPassword(props) {
+  const [lihat, setLihat] = useState(false)
+  return (
+    <span className="pw-wrap">
+      <input {...props} type={lihat ? 'text' : 'password'} />
+      <button type="button" className="pw-mata" onClick={() => setLihat(!lihat)} aria-label={lihat ? 'Sembunyikan password' : 'Tampilkan password'} title={lihat ? 'Sembunyikan password' : 'Tampilkan password'}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{IcMata(lihat)}</svg>
+      </button>
+    </span>
+  )
+}
+
+
 const hariIni = () => new Date().toLocaleDateString('sv-SE')
 const mingguLalu = () => { const d = new Date(); d.setDate(d.getDate() - 6); return d.toLocaleDateString('sv-SE') }
 const waktu = (t) => new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
@@ -146,7 +163,7 @@ function TabPengguna() {
           {form.mode !== 'password' && <Field label="Nama"><input required value={form.nama} onChange={set('nama')} /></Field>}
           {form.mode !== 'ubah' && (
             <Field label={form.mode === 'tambah' ? 'Password (min. 8 karakter)' : 'Password baru (min. 8 karakter)'}>
-              <input required type="password" minLength={8} value={form.password} onChange={set('password')} autoComplete="new-password" />
+              <InputPassword required minLength={8} value={form.password} onChange={set('password')} autoComplete="new-password" />
             </Field>
           )}
           {form.mode !== 'password' && (
@@ -269,7 +286,7 @@ function TabLayanan() {
           <div className="g12">
             <label className="f s3"><span className="f-lbl">Username</span><input required value={akun.username} onChange={(e) => setAkun({ ...akun, username: e.target.value })} placeholder="kiosk-lobi" autoComplete="off" /></label>
             <label className="f s6"><span className="f-lbl">Nama lokasi/akun</span><input required value={akun.nama} onChange={(e) => setAkun({ ...akun, nama: e.target.value })} placeholder="Kiosk Lobi Utama" /></label>
-            <label className="f s3"><span className="f-lbl">Password (min. 8 karakter)</span><input required type="password" minLength={8} value={akun.password} onChange={(e) => setAkun({ ...akun, password: e.target.value })} autoComplete="new-password" /></label>
+            <label className="f s3"><span className="f-lbl">Password (min. 8 karakter)</span><InputPassword required minLength={8} value={akun.password} onChange={(e) => setAkun({ ...akun, password: e.target.value })} autoComplete="new-password" /></label>
           </div>
           <div className="ak-aksi">
             <p className="muted">Ubah status atau reset password akun kiosk lewat tab Pengguna.</p>
