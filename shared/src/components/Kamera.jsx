@@ -7,14 +7,17 @@ export default function Kamera({ onCapture }) {
   const [preview, setPreview] = useState(null)
   const [err, setErr] = useState('')
 
-  const aktifRef = useRef(false)
+  // Nomor permintaan kamera. Setiap start()/stop() menaikkannya, sehingga stream yang baru siap
+  // setelah ada stop() atau start() lain (mis. mount ganda StrictMode, Ambil Ulang cepat) langsung
+  // dimatikan, tidak tertinggal menyala tanpa pemilik.
+  const genRef = useRef(0)
 
   async function start() {
     setErr('')
-    aktifRef.current = true
+    const gen = ++genRef.current
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' } })
-      if (!aktifRef.current) { // komponen sudah dilepas sebelum kamera siap
+      if (gen !== genRef.current) {
         stream.getTracks().forEach((t) => t.stop())
         return
       }
@@ -25,12 +28,12 @@ export default function Kamera({ onCapture }) {
         await v.play().catch(() => {})
       }
     } catch {
-      setErr('Kamera tidak dapat diakses. Pastikan izin kamera diberikan dan aplikasi dibuka lewat HTTPS atau localhost.')
+      if (gen === genRef.current) setErr('Kamera tidak dapat diakses. Pastikan izin kamera diberikan dan aplikasi dibuka lewat HTTPS atau localhost.')
     }
   }
 
   function stop() {
-    aktifRef.current = false
+    genRef.current++
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
   }
