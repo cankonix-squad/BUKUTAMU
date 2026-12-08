@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, session } from '../api'
-import Kamera from '../components/Kamera'
-import ScanKTP from '../components/ScanKTP'
-import IsianCari from '../components/IsianCari'
-import { agenKTP } from '../ktp'
-import { logoGagal, useIdentitas } from '../identitas'
-import { useWilayah, cari } from '../wilayah'
-import { kosong, identitasFields, alamatKTPFields } from '../formTamuData'
+import { api, session } from '@shared/api'
+import Kamera from '@shared/components/Kamera'
+import ScanKTP from '@shared/components/ScanKTP'
+import IsianCari from '@shared/components/IsianCari'
+import { agenKTP } from '@shared/ktp'
+import { logoGagal, useIdentitas } from '@shared/identitas'
+import { useWilayah, cari } from '@shared/wilayah'
+import { kosong, identitasFields, alamatKTPFields } from '@shared/formTamuData'
 
 const PERINGATAN_DTK = 10
 

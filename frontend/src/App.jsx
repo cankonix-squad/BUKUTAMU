@@ -1,26 +1,29 @@
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
-import { api, session } from './api'
-import Login from './pages/Login'
+import { api, session } from '@shared/api'
+import Login from '@shared/pages/Login'
 import FormTamu from './pages/FormTamu'
 import DaftarKunjungan from './pages/DaftarKunjungan'
 import Antrian from './pages/Antrian'
-import Kiosk from './pages/Kiosk'
 import Admin from './pages/Admin'
-import { logoGagal, useIdentitas } from './identitas'
+import { logoGagal, useIdentitas } from '@shared/identitas'
+import { PindahAplikasi, URL_KIOSK, pindahAplikasi } from '@shared/aplikasi'
 
 // Staf (admin/resepsionis) tidak boleh melihat layar kiosk, dan sebaliknya.
+// Akun kiosk dipindah ke aplikasi kiosk (folder kiosk/, disajikan di /kiosk/).
 function StaffOnly({ children }) {
   const s = session.get()
   if (!s) return <Navigate to="/login" replace />
-  if (s.peran === 'kiosk') return <Navigate to="/kiosk" replace />
+  if (s.peran === 'kiosk') return <PindahAplikasi ke={URL_KIOSK} />
   return children
 }
 
-function KioskOnly({ children }) {
-  const s = session.get()
-  if (!s) return <Navigate to="/login" replace />
-  if (s.peran !== 'kiosk') return <Navigate to="/" replace />
-  return children
+function masuk(nav) {
+  return (s) => (s.peran === 'kiosk' ? pindahAplikasi(URL_KIOSK) : nav('/'))
+}
+
+function HalamanLogin() {
+  const nav = useNavigate()
+  return <Login onMasuk={masuk(nav)} />
 }
 
 function AdminOnly({ children }) {
@@ -84,8 +87,7 @@ function Layout({ children }) {
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/kiosk" element={<KioskOnly><Kiosk /></KioskOnly>} />
+      <Route path="/login" element={<HalamanLogin />} />
       <Route path="/" element={<StaffOnly><Layout><FormTamu /></Layout></StaffOnly>} />
       <Route path="/tamu" element={<StaffOnly><Layout><FormTamu /></Layout></StaffOnly>} />
       <Route path="/antrian" element={<StaffOnly><Layout><Antrian /></Layout></StaffOnly>} />

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, session } from '../api'
-import { logoGagal, muatUlangIdentitas, useIdentitas } from '../identitas'
+import { api, session } from '@shared/api'
+import { logoGagal, muatUlangIdentitas, useIdentitas } from '@shared/identitas'
 
 const hariIni = () => new Date().toLocaleDateString('sv-SE')
 const mingguLalu = () => { const d = new Date(); d.setDate(d.getDate() - 6); return d.toLocaleDateString('sv-SE') }

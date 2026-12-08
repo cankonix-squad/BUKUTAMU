@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/salin-ocr.mjs",
+    "predev": "node ../shared/scripts/salin-ocr.mjs public/ocr",
     "dev": "vite",
-    "prebuild": "node scripts/salin-ocr.mjs",
+    "prebuild": "node ../shared/scripts/salin-ocr.mjs public/ocr",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview"

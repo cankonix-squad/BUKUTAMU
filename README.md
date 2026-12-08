@@ -63,10 +63,15 @@ cd backend
 set -a; source ../.env; set +a
 go run ./cmd/server          # http://localhost:8080, migrasi berjalan otomatis
 
-# frontend (terminal lain)
+# aplikasi staf (terminal lain)
 cd frontend
 npm install
 npm run dev                  # http://localhost:5173, /api diteruskan ke :8080
+
+# aplikasi kiosk (terminal lain)
+cd kiosk
+npm install
+npm run dev                  # http://localhost:5174/kiosk/, juga bisa dibuka lewat :5173/kiosk/
 ```
 
 Kamera browser hanya berjalan di `localhost` atau HTTPS. Di server produksi wajib pakai HTTPS.
@@ -104,11 +109,17 @@ backend/
   internal/dukcapil/     adapter Dukcapil: mock.go (fiktif), http.go (kerangka layanan resmi)
   internal/secure/       enkripsi NIK (AES-256-GCM), blind index (HMAC), penyamaran
   internal/store/        query database
-frontend/
-  src/pages/             Login, FormTamu (Daftar Langsung), Antrian, Kiosk, DaftarKunjungan, Admin
+frontend/                aplikasi staf, disajikan di "/"
+  src/pages/             FormTamu (Daftar Langsung), Antrian, DaftarKunjungan, Admin
+  Dockerfile, nginx.conf membangun image nginx berisi aplikasi staf dan kiosk (konteks: root repo)
+kiosk/                   aplikasi kiosk layar sentuh, project Vite sendiri, disajikan di "/kiosk/"
+  src/pages/Kiosk.jsx    alur pendaftaran mandiri
+  src/kiosk.css          gaya khusus kiosk (bebas berbeda dari aplikasi staf)
+shared/                  kode yang dipakai kedua aplikasi (diimpor lewat alias @shared)
+  src/                   api, ktp (OCR/agen), wilayah, identitas, formTamuData, aplikasi (pindah staf/kiosk)
   src/components/        Kamera (webcam), ScanKTP (OCR), IsianCari, LayarSiaga
-  src/formTamuData.js    susunan field KTP yang dipakai form meja dan kiosk
-  scripts/salin-ocr.mjs  menyalin aset OCR ke public/ocr saat dev/build
+  src/pages/Login.jsx    halaman login bersama
+  scripts/salin-ocr.mjs  menyalin aset OCR ke public/ocr tiap aplikasi saat dev/build
 scripts/
   backup.sh, restore.sh  backup harian database + foto, dan pemulihannya
   build-ktp-agent.sh     build ktp-agent.exe untuk kiosk Windows
@@ -231,7 +242,7 @@ kolom lain hasil bacaan hanya dipakai bila NIK tidak ditemukan.
 
 **Foto KTP (OCR).** Tombol *Foto KTP* memotret KTP dengan webcam atau menerima unggahan foto, lalu membacanya
 dengan tesseract.js di browser. Foto KTP tidak dikirim ke server. Worker, WASM, dan data bahasa `ind` disajikan
-dari aplikasi sendiri (`/ocr/`, disalin dari `node_modules` saat `npm run dev`/`build`), sehingga kiosk tidak butuh
+dari aplikasi sendiri (`/ocr/` untuk staf, `/kiosk/ocr/` untuk kiosk; disalin dari `node_modules` saat `npm run dev`/`build`), sehingga kiosk tidak butuh
 internet publik. Petugas wajib mencocokkan NIK hasil bacaan dengan KTP asli.
 
 **Tap KTP (card reader).** Browser tidak bisa membaca chip e-KTP, jadi tombol *Tap KTP* memanggil program
@@ -292,7 +303,7 @@ Push atau merge ke `main` otomatis menjalankan GitHub Actions **CI and Productio
 Pull request hanya menjalankan pemeriksaan; deploy manual tersedia melalui **Run workflow** pada branch `main`.
 
 1. CI menjalankan `go test` (termasuk test integrasi store dengan PostgreSQL sementara),
-   `go vet`, lint frontend, dan build frontend.
+   `go vet`, serta lint dan build aplikasi staf (`frontend/`) dan kiosk (`kiosk/`).
 2. Runner membangun dua Docker image dengan tag SHA commit, lalu mengirim release melalui SSH yang memverifikasi host key.
 3. VPS menyimpan release di `/root/cankonix-node/apps/bukutamu/releases/<SHA>`, membuat dump database sebelum update, lalu menjalankan Compose produksi.
 4. Deploy dianggap berhasil setelah container sehat dan HTTPS `/api/health` serta halaman utama merespons sukses.

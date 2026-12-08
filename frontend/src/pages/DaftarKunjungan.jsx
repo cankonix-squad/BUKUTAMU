@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { api } from '../api'
-import { agenKTP } from '../ktp'
-import { useIdentitas } from '../identitas'
+import { api } from '@shared/api'
+import { agenKTP } from '@shared/ktp'
+import { useIdentitas } from '@shared/identitas'
 
 const hariIni = () => new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD waktu lokal
 const jam = (t) => (t ? new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '–')

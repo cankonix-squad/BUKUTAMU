@@ -60,10 +60,10 @@ async function worker() {
   if (!workerP) {
     workerP = import('tesseract.js').then(({ createWorker }) =>
       createWorker('ind', 1, {
-        // Semua aset OCR disajikan dari server aplikasi sendiri (public/ocr), bukan CDN.
-        workerPath: new URL('/ocr/worker.min.js', location.href).href,
-        corePath: new URL('/ocr/', location.href).href,
-        langPath: new URL('/ocr', location.href).href,
+        // Semua aset OCR disajikan dari server aplikasi sendiri (public/ocr tiap aplikasi), bukan CDN.
+        workerPath: new URL(import.meta.env.BASE_URL + 'ocr/worker.min.js', location.href).href,
+        corePath: new URL(import.meta.env.BASE_URL + 'ocr/', location.href).href,
+        langPath: new URL(import.meta.env.BASE_URL + 'ocr', location.href).href,
         logger: (m) => {
           if (m.status === 'recognizing text') progres?.({ teks: 'Membaca KTP…', nilai: m.progress })
           else if (TAHAP[m.status]) progres?.({ teks: TAHAP[m.status], nilai: m.progress || 0 })

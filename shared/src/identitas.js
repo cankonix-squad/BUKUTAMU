@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 
 const BASE = import.meta.env.VITE_API_URL || ''
-export const LOGO_BAWAAN = '/logo-bandung.svg'
+// BASE_URL: '/' untuk aplikasi staf, '/kiosk/' untuk aplikasi kiosk.
+export const LOGO_BAWAAN = import.meta.env.BASE_URL + 'logo-bandung.svg'
 const BAWAAN = { nama_instansi: 'Dinas Sumber Daya Air dan Bina Marga', nama_daerah: 'Kota Bandung', nama_singkat: 'DSDABM', alamat: '', ada_logo: false, dukcapil_aktif: false }
 
 let nilai = BAWAAN

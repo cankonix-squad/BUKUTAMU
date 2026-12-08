@@ -1,0 +1,12 @@
+# Konteks build image frontend adalah root repo (lihat frontend/Dockerfile).
+.git
+.github
+.env
+**/node_modules
+**/dist
+**/public/ocr
+backend
+dist
+docs
+screenshots
+scripts

@@ -14,7 +14,7 @@ async function request(path, opts = {}) {
   const res = await fetch(BASE + path, { ...opts, headers })
   if (res.status === 401 && path !== '/api/auth/login') {
     session.clear()
-    window.location.href = '/login'
+    window.location.href = import.meta.env.BASE_URL + 'login'
     throw new Error('Sesi berakhir, silakan login kembali')
   }
   const ctype = res.headers.get('content-type') || ''

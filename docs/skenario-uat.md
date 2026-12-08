@@ -28,7 +28,7 @@ Lokasi: __________________  Tanggal: ____ / ____ / 20____
 | B1 | Login resepsionis dengan password benar | Masuk ke layar siaga; menu Admin tidak terlihat | | |
 | B2 | Resepsionis membuka `/admin` langsung | Diarahkan kembali ke halaman staf | | |
 | B3 | Login admin | Menu Admin terlihat | | |
-| B4 | Login kiosk, lalu buka `/kunjungan` atau `/antrian` | Diarahkan ke `/kiosk`; endpoint riwayat/data tamu menolak (403) | | |
+| B4 | Login kiosk, lalu buka `/kunjungan` atau `/antrian` | Diarahkan ke `/kiosk/`; endpoint riwayat/data tamu menolak (403) | | |
 | B5 | Akun kiosk dibatasi IP (daftar IP diisi), login dari IP lain | Login ditolak; tercatat `login_ditolak_ip` di Log Audit | | |
 | B5a | Login kiosk dari IP yang diizinkan, lalu buka Log Audit | IP yang tercatat adalah IP perangkat kiosk, bukan IP nginx/Traefik. Bila yang tercatat IP proxy, `TRUSTED_PROXIES` belum memuat subnet internal/proxy | | |
 | B6 | Akun kiosk tanpa batasan IP (daftar kosong), login dari jaringan lain | Login berhasil | | |
@@ -104,7 +104,7 @@ Lokasi: __________________  Tanggal: ____ / ____ / 20____
 |---|---|---|---|---|
 | G1 | Tambah dan ubah pengguna; reset password | Berhasil; pengguna terkait keluar dari semua perangkat | | |
 | G2 | Admin mencoba menonaktifkan akunnya sendiri | Ditolak | | |
-| G3 | Buat akun kiosk dari Pengaturan Layanan | Akun berperan Kiosk muncul di daftar; bisa login ke `/kiosk` | | |
+| G3 | Buat akun kiosk dari Pengaturan Layanan | Akun berperan Kiosk muncul di daftar; bisa login ke `/kiosk/` | | |
 | G4 | Ubah jam tutup, batas diam kiosk, batas diam form | Tersimpan; perilaku aplikasi mengikuti nilai baru | | |
 | G5 | Isi daftar IP kiosk dengan IP perangkat kiosk | Kiosk dari IP tersebut bisa login; IP lain ditolak | | |
 | G6 | Kosongkan daftar IP kiosk | Login kiosk dari mana saja diperbolehkan | | |

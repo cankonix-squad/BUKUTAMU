@@ -46,6 +46,7 @@ fi
 compose up -d --wait --wait-timeout 180
 curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors https://bukutamu.cankonix.com/api/health
 curl --fail --silent --show-error https://bukutamu.cankonix.com/ -o /dev/null
+curl --fail --silent --show-error https://bukutamu.cankonix.com/kiosk/ -o /dev/null
 printf '%s\n' "$SHA" > "$BASE/current-sha.tmp"
 mv "$BASE/current-sha.tmp" "$BASE/current-sha"
 rm -f "$RELEASE/images.tar.gz"

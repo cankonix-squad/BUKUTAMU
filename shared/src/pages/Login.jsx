@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { api, session } from '../api'
 import { logoGagal, useIdentitas } from '../identitas'
 
@@ -59,8 +58,9 @@ function Ilustrasi() {
   )
 }
 
-export default function Login() {
-  const nav = useNavigate()
+// Dipakai aplikasi staf dan kiosk. onMasuk(sesi) menentukan tujuan setelah login berhasil
+// (masing-masing aplikasi tahu peran mana yang boleh tinggal dan ke mana peran lain dipindah).
+export default function Login({ onMasuk }) {
   const idt = useIdentitas()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -74,7 +74,7 @@ export default function Login() {
     try {
       const s = await api.login(username, password)
       session.set(s)
-      nav(s.peran === 'kiosk' ? '/kiosk' : '/')
+      onMasuk(s)
     } catch (e) {
       setErr(e.message)
     } finally {

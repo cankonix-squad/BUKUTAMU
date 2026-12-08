@@ -30,7 +30,10 @@ services:
         condition: service_healthy
 
   frontend:
-    build: ./frontend
+    # Konteks root: image ini membangun frontend/ (staf) dan kiosk/ yang sama-sama memakai shared/.
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
     ports:
       - "8000:80"
     depends_on:

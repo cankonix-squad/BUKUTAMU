@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { api } from '../api'
-import Kamera from '../components/Kamera'
-import ScanKTP from '../components/ScanKTP'
-import IsianCari from '../components/IsianCari'
-import LayarSiaga from '../components/LayarSiaga'
-import { agenKTP } from '../ktp'
-import { useIdentitas } from '../identitas'
-import { useWilayah, cari } from '../wilayah'
-import { kosong, identitasFields, alamatKTPFields } from '../formTamuData'
+import { api } from '@shared/api'
+import Kamera from '@shared/components/Kamera'
+import ScanKTP from '@shared/components/ScanKTP'
+import IsianCari from '@shared/components/IsianCari'
+import LayarSiaga from '@shared/components/LayarSiaga'
+import { agenKTP } from '@shared/ktp'
+import { useIdentitas } from '@shared/identitas'
+import { useWilayah, cari } from '@shared/wilayah'
+import { kosong, identitasFields, alamatKTPFields } from '@shared/formTamuData'
 
 const I = {
   search: 'M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z',

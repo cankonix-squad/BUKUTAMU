@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api } from '../api'
-import IsianCari from '../components/IsianCari'
-import { agenKTP } from '../ktp'
-import { useWilayah } from '../wilayah'
-import { identitasFields, alamatKTPFields } from '../formTamuData'
+import { api } from '@shared/api'
+import IsianCari from '@shared/components/IsianCari'
+import { agenKTP } from '@shared/ktp'
+import { useWilayah } from '@shared/wilayah'
+import { identitasFields, alamatKTPFields } from '@shared/formTamuData'
 
 const hariIni = () => new Date().toLocaleDateString('sv-SE')
 const jam = (t) => (t ? new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '–')
