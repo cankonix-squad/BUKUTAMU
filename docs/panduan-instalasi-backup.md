@@ -136,7 +136,7 @@ Kesesuaian dengan aplikasi:
 3. Buat shortcut di folder Startup (`shell:startup`) dengan target:
 
    ```
-   "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk https://bukutamu.dinas.go.id --edge-kiosk-type=fullscreen --no-first-run
+   "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk https://bukutamu.dinas.go.id/kiosk/ --edge-kiosk-type=fullscreen --no-first-run
    ```
 
    Sebagai alternatif, gunakan **Settings > Accounts > Other users > Set up a kiosk** (Assigned Access).

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, session } from '@shared/api'
 import Kamera from '@shared/components/Kamera'
@@ -9,6 +9,8 @@ import { logoGagal, useIdentitas } from '@shared/identitas'
 import { useWilayah, cari } from '@shared/wilayah'
 import { kosong, identitasFields, alamatKTPFields } from '@shared/formTamuData'
 
+// Layar kiosk dirancang untuk monitor sentuh kapasitif 22" Full HD 1920x1080 (landscape):
+// satu layar penuh tanpa scroll halaman, alur per langkah, target sentuh besar.
 const PERINGATAN_DTK = 10
 
 const Ico = ({ d, size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>
@@ -16,15 +18,35 @@ const I = {
   cam: 'M9 3h6l1.8 2H20a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3.2L9 3Zm3 5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z',
   tap: 'M2 7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Zm3 2v2h4V9H5Zm14.5-1.5 1.4-1.4a9 9 0 0 1 0 11.8l-1.4-1.4a7 7 0 0 0 0-9Zm-2.1 2.1 1.4-1.4a5 5 0 0 1 0 7.6l-1.4-1.4a3 3 0 0 0 0-4.8Z',
   check: 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z',
-  save: 'M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4Zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm3-10H5V5h10v4Z',
-  pin: 'M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7Zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
-  id: 'M3 4h18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm5 4a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm-4 9h8c0-2-1.8-3-4-3s-4 1-4 3Zm10-8v2h6V9h-6Zm0 4v2h4v-2h-4Z',
+  kirim: 'M2 21 23 12 2 3v7l15 2-15 2v7Z',
+  kiri: 'M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12l4.6-4.6Z',
+  kanan: 'M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6-4.6 4.6Z',
+  tangan: 'M13 1.5a1.5 1.5 0 0 0-1.5 1.5v8H10V5a1.5 1.5 0 0 0-3 0v10.2l-2.3-2.3a1.6 1.6 0 0 0-2.3 2.3L8 21a5 5 0 0 0 3.5 1.5H16a5 5 0 0 0 5-5V8a1.5 1.5 0 0 0-3 0v3h-1.5V4a1.5 1.5 0 0 0-3 0v7h-1V3A1.5 1.5 0 0 0 13 1.5Z',
+  perisai: 'M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4-6.3 6.3Z',
+  ulang: 'M17.7 6.3A8 8 0 1 0 20 12h-2a6 6 0 1 1-1.8-4.2L13 11h7V4l-2.3 2.3Z',
+}
+
+const LANGKAH = [
+  { id: 'identitas', judul: 'Identitas', ket: 'Foto atau tap KTP Anda' },
+  { id: 'alamat', judul: 'Alamat', ket: 'Sesuai KTP' },
+  { id: 'tujuan', judul: 'Tujuan', ket: 'Bidang dan keperluan' },
+  { id: 'foto', judul: 'Foto & Kirim', ket: 'Periksa lalu kirim' },
+]
+
+const samarkanNIK = (n) => (n.length === 16 ? `${n.slice(0, 4)} •••• •••• ${n.slice(12)}` : n)
+
+function useJam() {
+  const [kini, setKini] = useState(() => new Date())
+  useEffect(() => { const t = setInterval(() => setKini(new Date()), 15000); return () => clearInterval(t) }, [])
+  return kini
 }
 
 export default function Kiosk() {
   const idt = useIdentitas()
   const nav = useNavigate()
+  const kini = useJam()
   const [layar, setLayar] = useState('siaga')
+  const [langkah, setLangkah] = useState(0)
   const [setuju, setSetuju] = useState(false)
   const [tamu, setTamu] = useState(kosong)
   const [bidang, setBidang] = useState([])
@@ -34,7 +56,6 @@ export default function Kiosk() {
   const [keperluan, setKeperluan] = useState('')
   const [instansi, setInstansi] = useState('')
   const [foto, setFoto] = useState(null)
-  const [kameraKey, setKameraKey] = useState(0)
   const [scan, setScan] = useState(false)
   const [tapping, setTapping] = useState(false)
   const [agen, setAgen] = useState(null)
@@ -46,6 +67,7 @@ export default function Kiosk() {
   const [jamTutup, setJamTutup] = useState('16:00')
   const [tutup, setTutup] = useState(false)
   const [hitung, setHitung] = useState(null)
+  const [selesaiDtk, setSelesaiDtk] = useState(20)
   const diamRef = useRef(null)
 
   const wil = useWilayah(tamu.provinsi, tamu.kabupaten_kota, tamu.kecamatan)
@@ -58,6 +80,10 @@ export default function Kiosk() {
     const w = daftar && cari(daftar, tamu[k])
     if (w && w.nama !== tamu[k]) setTamu((t) => ({ ...t, [k]: w.nama }))
   }
+
+  // Pratinjau foto yang sudah diambil (Kamera dilepas saat pindah langkah, fotonya tetap disimpan di sini).
+  const fotoURL = useMemo(() => (foto ? URL.createObjectURL(foto) : null), [foto])
+  useEffect(() => () => fotoURL && URL.revokeObjectURL(fotoURL), [fotoURL])
 
   useEffect(() => { agenKTP.status().then(setAgen) }, [])
   useEffect(() => {
@@ -81,20 +107,19 @@ export default function Kiosk() {
   }, [bidangId])
 
   const keAwal = useCallback(() => {
-    setLayar('siaga'); setSetuju(false); setTamu(kosong); setBidangId(''); setPegawaiNama('')
+    setLayar('siaga'); setLangkah(0); setSetuju(false); setTamu(kosong); setBidangId(''); setPegawaiNama('')
     setKeperluan(''); setInstansi(''); setFoto(null); setUid(''); setScan(false); setPesan(null)
-    setHasil(null); setHitung(null); setKameraKey((k) => k + 1)
+    setHasil(null); setHitung(null)
     clearTimeout(diamRef.current)
-    window.scrollTo(0, 0)
   }, [])
 
   useEffect(() => {
     if (tutup && layar !== 'siaga' && layar !== 'selesai') keAwal()
   }, [tutup, layar, keAwal])
 
-  // Hitung waktu diam kiosk: peringatan muncul PERINGATAN_DTK detik sebelum kembali ke layar persetujuan.
+  // Hitung waktu diam kiosk: peringatan muncul PERINGATAN_DTK detik sebelum kembali ke layar awal.
   useEffect(() => {
-    if (layar !== 'form') return
+    if (layar !== 'form' && layar !== 'persetujuan') return
     const mulaiUlang = () => {
       setHitung(null)
       clearTimeout(diamRef.current)
@@ -113,13 +138,17 @@ export default function Kiosk() {
     return () => clearTimeout(t)
   }, [hitung, keAwal])
 
+  // Layar terima kasih kembali ke awal otomatis, dengan hitung mundur yang terlihat.
   useEffect(() => {
     if (layar !== 'selesai') return
-    const t = setTimeout(keAwal, 20000)
-    return () => clearTimeout(t)
-  }, [layar, keAwal])
+    setSelesaiDtk(20)
+    const t = setInterval(() => setSelesaiDtk((d) => d - 1), 1000)
+    return () => clearInterval(t)
+  }, [layar])
+  useEffect(() => { if (layar === 'selesai' && selesaiDtk <= 0) keAwal() }, [layar, selesaiDtk, keAwal])
 
   const set = (k) => (e) => setTamu({ ...tamu, [k]: e.target.value })
+  const keluar = async () => { await api.logout(); session.clear(); nav('/login') }
 
   function pakaiKTP(d) {
     setScan(false)
@@ -138,7 +167,7 @@ export default function Kiosk() {
         try { setUid(await agenKTP.uid()) } catch { /* UID untuk check-in bersifat opsional */ }
       } else {
         setUid(await agenKTP.uid())
-        setPesan({ tipe: 'warn', teks: 'Kartu terbaca, tetapi data chip belum bisa dibaca (menunggu SAM Dukcapil). Silakan gunakan Foto KTP atau isi data manual.' })
+        setPesan({ tipe: 'warn', teks: 'Kartu terbaca, tetapi data chip belum bisa dibaca. Silakan gunakan Foto KTP atau isi data manual.' })
       }
     } catch (e) {
       setPesan({ tipe: 'error', teks: e.message })
@@ -148,14 +177,43 @@ export default function Kiosk() {
     }
   }
 
-  async function simpan(e) {
-    e.preventDefault()
+  // Validasi per langkah: kesalahan langsung terlihat di langkah tempat datanya diisi.
+  function cekLangkah(i) {
+    if (i === 0) {
+      if (!/^\d{16}$/.test(tamu.nik)) return 'NIK harus 16 digit angka.'
+      if (!tamu.nama.trim()) return 'Nama lengkap wajib diisi.'
+    }
+    if (i === 2) {
+      if (!bidangId) return 'Pilih bidang yang akan dituju.'
+      if (!keperluan.trim()) return 'Keperluan kunjungan wajib diisi.'
+    }
+    if (i === 3 && !foto) return 'Ambil foto Anda terlebih dahulu.'
+    return null
+  }
+
+  function lanjut() {
+    const salah = cekLangkah(langkah)
+    if (salah) { setPesan({ tipe: 'error', teks: salah }); return }
+    setPesan(null); setLangkah((l) => l + 1)
+  }
+
+  function mundur() {
+    setPesan(null)
+    if (langkah === 0) setLayar('persetujuan')
+    else setLangkah((l) => l - 1)
+  }
+
+  function keLangkah(i) {
+    if (i >= langkah) return // maju hanya lewat tombol Lanjut agar validasi berjalan
+    setPesan(null); setLangkah(i)
+  }
+
+  async function kirim() {
     if (tutup) { setPesan({ tipe: 'error', teks: 'Layanan buku tamu sudah tutup. Silakan datang kembali pada jam layanan.' }); return }
-    if (!foto) { setPesan({ tipe: 'error', teks: 'Foto tamu wajib diambil' }); return }
-    if (!/^\d{16}$/.test(tamu.nik)) { setPesan({ tipe: 'error', teks: 'NIK harus 16 digit angka' }); return }
-    if (!tamu.nama.trim()) { setPesan({ tipe: 'error', teks: 'Nama wajib diisi' }); return }
-    if (!bidangId) { setPesan({ tipe: 'error', teks: 'Bidang tujuan wajib dipilih' }); return }
-    if (!keperluan.trim()) { setPesan({ tipe: 'error', teks: 'Keperluan wajib diisi' }); return }
+    for (const i of [0, 2, 3]) {
+      const salah = cekLangkah(i)
+      if (salah) { setLangkah(i); setPesan({ tipe: 'error', teks: salah }); return }
+    }
     setMenyimpan(true); setPesan(null)
     try {
       const r = await api.kunjunganKiosk({
@@ -178,8 +236,8 @@ export default function Kiosk() {
   }
 
   const field = ([k, label, tipe, span]) => (
-    <label key={k} className={`f s${span}`}>
-      <span className="f-lbl">{label}{k === 'nama' && <i className="req">*</i>}</span>
+    <label key={k} className={`kx-f s${span}`}>
+      <span className="kx-lbl">{label}{k === 'nama' && <i className="req">*</i>}</span>
       {Array.isArray(tipe) ? (
         <select value={tamu[k]} onChange={set(k)}>
           <option value="">Pilih…</option>
@@ -189,169 +247,249 @@ export default function Kiosk() {
         <IsianCari value={tamu[k]} opsi={saran[k]} onBlur={rapikan(k)}
           onChange={(v) => setTamu((t) => ({ ...t, [k]: v }))} placeholder="Ketik untuk mencari…" />
       ) : (
-        <input type={tipe === 'date' ? 'date' : 'text'} value={tamu[k]} onChange={set(k)} required={k === 'nama'} />
+        <input type={tipe === 'date' ? 'date' : 'text'} value={tamu[k]} onChange={set(k)} />
       )}
     </label>
   )
 
+  const tanggal = kini.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const jam = kini.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+
+  const merek = (
+    <div className="kx-merek">
+      <img src={idt.logo} onError={logoGagal} alt={`Logo ${idt.lengkap}`} />
+      <div><b>{idt.nama_instansi}</b>{idt.nama_daerah && <span>{idt.nama_daerah}</span>}</div>
+    </div>
+  )
+
+  const peringatanDiam = hitung !== null && (
+    <div className="modal kx-modal" role="alertdialog" aria-live="assertive">
+      <div className="modal-box kx-diam">
+        <span className="kx-diam-n">{hitung}</span>
+        <h3>Masih di sini?</h3>
+        <p>Layar akan dikosongkan dan kembali ke awal dalam <b>{hitung}</b> detik.</p>
+        <div className="kx-diam-aksi">
+          <button type="button" className="secondary" onClick={keAwal}>Mulai Ulang</button>
+          <button type="button" onClick={() => setHitung(null)}>Lanjutkan Mengisi</button>
+        </div>
+      </div>
+    </div>
+  )
+
+  // ---------- Layar awal ----------
   if (layar === 'siaga') {
     return (
-      <div className="kiosk kiosk-pusat">
-        <img className="kiosk-logo" src={idt.logo} onError={logoGagal} alt="" />
-        <p className="kiosk-instansi">{idt.lengkap}</p>
-        {tutup ? (
-          <>
-            <h1>Layanan Buku Tamu Sudah Tutup</h1>
-            <p className="kiosk-sub">Jam layanan berakhir pukul {jamTutup} WIB. Silakan datang kembali pada jam layanan berikutnya.</p>
-          </>
-        ) : (
-          <>
-            <h1>Selamat Datang</h1>
-            <p className="kiosk-sub">Sentuh tombol di bawah untuk mencatat kunjungan Anda. Petugas akan memanggil setelah data terkirim.</p>
-            <button type="button" className="kiosk-mulai" onClick={() => setLayar('persetujuan')}>Mulai</button>
-          </>
-        )}
-        <button type="button" className="kiosk-keluar" onClick={async () => { await api.logout(); session.clear(); nav('/login') }}>
-          Keluar
-        </button>
+      <div className="kx kx-siaga">
+        <section className="kx-siaga-kiri">
+          {merek}
+          <div className="kx-sapa">
+            <h1>{tutup ? <>Layanan Sudah <em>Tutup</em></> : <>Selamat <em>Datang</em></>}</h1>
+            <div className="kx-garis"><i /><i /></div>
+            <p>{tutup
+              ? `Jam layanan buku tamu berakhir pukul ${jamTutup} WIB. Silakan datang kembali pada jam layanan berikutnya.`
+              : 'Silakan catat kunjungan Anda di layar ini. Petugas resepsionis akan memanggil setelah data terkirim.'}</p>
+          </div>
+          <div className="kx-waktu"><b>{jam}</b><span>{tanggal}</span></div>
+        </section>
+        <section className="kx-siaga-kanan">
+          {tutup ? (
+            <div className="kx-tutup-ic"><Ico size={120} d={I.perisai} /></div>
+          ) : (
+            <button type="button" className="kx-mulai" onClick={() => setLayar('persetujuan')}>
+              <span className="kx-mulai-ic"><Ico size={96} d={I.tangan} /></span>
+              <b>Sentuh untuk Mulai</b>
+              <span>Pendaftaran tamu ± 2 menit</span>
+            </button>
+          )}
+          <ol className="kx-alur">
+            {LANGKAH.map((l, i) => <li key={l.id}><span>{i + 1}</span>{l.judul}</li>)}
+          </ol>
+          <button type="button" className="kx-keluar" onClick={keluar}>Keluar</button>
+        </section>
       </div>
     )
   }
 
+  // ---------- Persetujuan PDP ----------
   if (layar === 'persetujuan') {
     return (
-      <div className="kiosk kiosk-pusat">
-        <img className="kiosk-logo" src={idt.logo} onError={logoGagal} alt="" />
-        <p className="kiosk-instansi">{idt.lengkap}</p>
-        <h1>Buku Tamu Digital</h1>
-        <p className="kiosk-sub">Silakan isi data kunjungan Anda pada layar ini. Petugas akan memanggil Anda setelah data terkirim.</p>
-        <section className="card kiosk-persetujuan">
+      <div className="kx kx-bingkai">
+        <header className="kx-atas">{merek}<div className="kx-atas-judul">Persetujuan Data Pribadi</div><div /></header>
+        <main className="kx-isi kx-setuju">
+          <div className="kx-setuju-ic"><Ico size={84} d={I.perisai} /></div>
           <h2>Persetujuan Pemrosesan Data Pribadi</h2>
           <p>
             Saya menyetujui pengumpulan dan pemrosesan data pribadi saya (NIK, data KTP, nomor HP, dan foto)
-            oleh {idt.lengkap} untuk keperluan pencatatan dan keamanan kunjungan, sesuai
+            oleh <b>{idt.lengkap}</b> untuk keperluan pencatatan dan keamanan kunjungan, sesuai
             UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.
           </p>
-          <label className="consent">
-            <input type="checkbox" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} />
-            <span>Saya telah membaca dan menyetujui pernyataan di atas.</span>
-          </label>
-          <div className="row" style={{ marginTop: 16 }}>
-            <button type="button" className="secondary kiosk-mulai" onClick={() => setLayar('siaga')}>Kembali</button>
-            <button type="button" className="kiosk-mulai" disabled={!setuju} onClick={() => setLayar('form')}>
-              Setuju dan Mulai
-            </button>
-          </div>
-        </section>
-        <button type="button" className="kiosk-keluar" onClick={async () => { await api.logout(); session.clear(); nav('/login') }}>
-          Keluar
-        </button>
+          <button type="button" className={`kx-centang ${setuju ? 'on' : ''}`} aria-pressed={setuju} onClick={() => setSetuju((s) => !s)}>
+            <span className="kx-kotak">{setuju && <Ico size={40} d={I.check} />}</span>
+            Saya telah membaca dan menyetujui pernyataan di atas.
+          </button>
+        </main>
+        <footer className="kx-bawah">
+          <button type="button" className="secondary kx-nav" onClick={keAwal}><Ico size={32} d={I.kiri} />Kembali</button>
+          <button type="button" className="kx-nav kx-utama" disabled={!setuju} onClick={() => { setLangkah(0); setLayar('form') }}>
+            Setuju dan Lanjut<Ico size={32} d={I.kanan} />
+          </button>
+        </footer>
+        {peringatanDiam}
       </div>
     )
   }
 
+  // ---------- Selesai ----------
   if (layar === 'selesai') {
     return (
-      <div className="kiosk kiosk-pusat">
-        <span className="kiosk-sukses"><Ico size={72} d={I.check} /></span>
+      <div className="kx kx-selesai">
+        <span className="kx-sukses"><Ico size={120} d={I.check} /></span>
         <h1>Terima kasih, {hasil?.nama || 'Tamu'}</h1>
-        <p className="kiosk-sub">Kunjungan Anda sudah tercatat. Silakan menunggu panggilan resepsionis.</p>
-        <p className="muted">Nomor kunjungan {hasil?.id}. Layar akan kembali ke awal otomatis.</p>
-        <button type="button" className="kiosk-mulai" onClick={keAwal}>Selesai</button>
+        <p>Kunjungan Anda sudah tercatat. Silakan duduk dan menunggu panggilan resepsionis.</p>
+        <div className="kx-nomor"><span>Nomor Kunjungan</span><b>{hasil?.id}</b></div>
+        <button type="button" className="kx-nav kx-utama" onClick={keAwal}>Selesai</button>
+        <small>Layar kembali ke awal dalam {Math.max(0, selesaiDtk)} detik</small>
       </div>
     )
   }
 
+  // ---------- Form per langkah ----------
+  const bidangTerpilih = bidang.find((b) => String(b.id) === String(bidangId))
+  const terakhir = langkah === LANGKAH.length - 1
+
   return (
-    <form className="kiosk kiosk-form" onSubmit={simpan}>
-      <header className="kiosk-head">
-        <div className="brand-wrap">
-          <img className="logo-mark" src={idt.logo} onError={logoGagal} alt={`Logo ${idt.lengkap}`} />
-          <div className="brand"><strong>Buku Tamu Digital</strong><span>{idt.lengkap}</span></div>
-        </div>
-        <button type="button" className="secondary small" onClick={keAwal}>Batal</button>
+    <div className="kx kx-bingkai">
+      <header className="kx-atas">
+        {merek}
+        <ol className="kx-langkah">
+          {LANGKAH.map((l, i) => (
+            <li key={l.id} className={i === langkah ? 'aktif' : i < langkah ? 'lewat' : ''}>
+              <button type="button" onClick={() => keLangkah(i)} disabled={i >= langkah}>
+                <span className="n">{i < langkah ? <Ico size={26} d={I.check} /> : i + 1}</span>
+                <span className="t"><b>{l.judul}</b><small>{l.ket}</small></span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <button type="button" className="secondary kx-batal" onClick={keAwal}>Batal</button>
       </header>
 
-      {pesan && <div className={`alert ${pesan.tipe}`}>{pesan.teks}</div>}
+      <main className="kx-isi">
+        {pesan && <div className={`alert kx-pesan ${pesan.tipe}`} role="status">{pesan.teks}</div>}
 
-      <div className="ft-layout">
-        <div className="ft-main">
-          <section className="card ft-card">
-            <div className="ft-card-head"><span className="num">1</span><div><h3>Identitas Anda</h3><p>Cara termudah: foto KTP. Data yang terbaca bisa Anda periksa dan perbaiki.</p></div></div>
-            <div className="kiosk-identitas">
-              <button type="button" className="kiosk-besar" onClick={() => setScan(true)}>
-                <Ico size={34} d={I.cam} />
-                <b>Foto KTP</b>
-                <span>Tempelkan KTP di depan kamera</span>
+        {langkah === 0 && (
+          <div className="kx-dua">
+            <section className="kx-panel kx-panel-ktp">
+              <h2>Baca KTP Anda</h2>
+              <p className="kx-ket">Cara tercepat: data terisi otomatis dan bisa Anda periksa.</p>
+              <button type="button" className="kx-besar" onClick={() => setScan(true)}>
+                <Ico size={56} d={I.cam} />
+                <span><b>Foto KTP</b><small>Tempelkan KTP di depan kamera</small></span>
               </button>
-              <button type="button" className="kiosk-besar secondary" onClick={tapKTP} disabled={tapping}>
-                <Ico size={34} d={I.tap} />
-                <b>{tapping ? 'Menunggu KTP…' : 'Tap KTP'}</b>
-                <span>{agen?.siap ? 'Tempelkan KTP ke card reader' : 'Card reader belum siap'}</span>
+              <button type="button" className="kx-besar secondary" onClick={tapKTP} disabled={tapping}>
+                <Ico size={56} d={I.tap} />
+                <span><b>{tapping ? 'Menunggu KTP…' : 'Tap KTP'}</b><small>{agen?.siap ? 'Tempelkan KTP ke card reader' : 'Card reader belum siap'}</small></span>
               </button>
-            </div>
-            <label className="f">
-              <span className="f-lbl">NIK (isi manual bila tidak terbaca)<i className="req">*</i></span>
-              <input className="nik" inputMode="numeric" maxLength={16} placeholder="16 digit NIK"
-                value={tamu.nik} onChange={(e) => setTamu({ ...tamu, nik: e.target.value.replace(/\D/g, '') })} required />
-            </label>
-            <div className="ft-sub"><Ico size={16} d={I.id} />Data sesuai KTP</div>
-            <div className="g12">
-              {identitasFields.map(field)}
-              <label className="f s3"><span className="f-lbl">No. HP</span><input type="tel" value={tamu.no_hp} onChange={set('no_hp')} placeholder="08xx" /></label>
-            </div>
-            <div className="ft-sub"><Ico size={16} d={I.pin} />Alamat sesuai KTP</div>
-            <div className="g12">{alamatKTPFields.map(field)}</div>
-          </section>
-
-          <section className="card ft-card">
-            <div className="ft-card-head"><span className="num">2</span><div><h3>Tujuan Kunjungan</h3><p>Bidang dan pegawai yang akan ditemui.</p></div></div>
-            <div className="g12">
-              <label className="f s6"><span className="f-lbl">Bidang Tujuan<i className="req">*</i></span>
-                <select value={bidangId} onChange={(e) => setBidangId(e.target.value)} required>
-                  <option value="">Pilih bidang…</option>
-                  {bidang.map((b) => <option key={b.id} value={b.id}>{b.nama}</option>)}
-                </select>
+              <label className="kx-f">
+                <span className="kx-lbl">NIK <small>(ketik bila tidak terbaca)</small><i className="req">*</i></span>
+                <input className="kx-nik" inputMode="numeric" maxLength={16} placeholder="16 digit NIK"
+                  value={tamu.nik} onChange={(e) => setTamu({ ...tamu, nik: e.target.value.replace(/\D/g, '') })} />
               </label>
-              <label className="f s6"><span className="f-lbl">Pegawai yang Dituju</span>
-                <IsianCari value={pegawaiNama} onChange={setPegawaiNama} maxLength={100}
-                  opsi={pegawai.map((p) => ({ nilai: p.nama, ket: p.jabatan }))} placeholder="Ketik nama pegawai (opsional)" />
-              </label>
-              <label className="f s12"><span className="f-lbl">Instansi/Asal <small>(opsional)</small></span><input value={instansi} onChange={(e) => setInstansi(e.target.value)} placeholder="Contoh: PT Maju Jaya, Kecamatan Coblong, atau pribadi" /></label>
-              <label className="f s12"><span className="f-lbl">Keperluan<i className="req">*</i></span><textarea value={keperluan} onChange={(e) => setKeperluan(e.target.value)} rows={3} placeholder="Jelaskan keperluan kunjungan secara singkat" required /></label>
-            </div>
-          </section>
-        </div>
-
-        <aside className="ft-side">
-          <section className="card ft-card">
-            <div className="ft-card-head"><span className="num">3</span><div><h3>Foto Anda</h3><p>Pastikan wajah terlihat jelas.</p></div></div>
-            <Kamera key={kameraKey} onCapture={setFoto} />
-          </section>
-
-          <section className="card ft-card">
-            <div className="ft-card-head"><span className="num">4</span><div><h3>Kirim Data</h3></div></div>
-            <p className="muted">Data akan diterima resepsionis. Anda tidak perlu menunggu di depan layar ini.</p>
-            <div className="ft-actions">
-              <button className="btn-ic primary-lg" disabled={menyimpan}><Ico d={I.save} />{menyimpan ? 'Mengirim…' : 'Kirim Data Kunjungan'}</button>
-            </div>
-          </section>
-        </aside>
-      </div>
-
-      {hitung !== null && (
-        <div className="modal" role="alertdialog" aria-live="assertive">
-          <div className="modal-box siaga-peringatan">
-            <h3>Masih di sini?</h3>
-            <p>Layar akan dikosongkan dan kembali ke awal dalam <b>{hitung}</b> detik.</p>
-            <div className="ft-actions">
-              <button type="button" className="primary-lg" onClick={() => setHitung(null)}>Lanjutkan</button>
-              <button type="button" className="secondary" onClick={keAwal}>Mulai ulang</button>
-            </div>
+            </section>
+            <section className="kx-panel">
+              <h2>Data sesuai KTP</h2>
+              <div className="g12 kx-grid">
+                {identitasFields.map(field)}
+                <label className="kx-f s3"><span className="kx-lbl">No. HP</span><input type="tel" inputMode="tel" value={tamu.no_hp} onChange={set('no_hp')} placeholder="08xx" /></label>
+              </div>
+            </section>
           </div>
-        </div>
-      )}
+        )}
+
+        {langkah === 1 && (
+          <section className="kx-panel kx-lebar">
+            <h2>Alamat sesuai KTP</h2>
+            <p className="kx-ket">Ketik sebagian nama wilayah, lalu pilih dari daftar.</p>
+            <div className="g12 kx-grid">{alamatKTPFields.map(field)}</div>
+          </section>
+        )}
+
+        {langkah === 2 && (
+          <div className="kx-dua kx-dua-rata">
+            <section className="kx-panel">
+              <h2>Bidang Tujuan<i className="req">*</i></h2>
+              <div className="kx-bidang" role="radiogroup" aria-label="Bidang tujuan">
+                {bidang.map((b) => (
+                  <button key={b.id} type="button" role="radio" aria-checked={String(b.id) === String(bidangId)}
+                    className={String(b.id) === String(bidangId) ? 'on' : ''}
+                    onClick={() => { setBidangId(String(b.id)); setPegawaiNama('') }}>
+                    {b.nama}
+                  </button>
+                ))}
+                {bidang.length === 0 && <p className="kx-ket">Daftar bidang belum tersedia.</p>}
+              </div>
+            </section>
+            <section className="kx-panel">
+              <h2>Detail Kunjungan</h2>
+              <div className="kx-tumpuk">
+                <label className="kx-f"><span className="kx-lbl">Pegawai yang dituju <small>(opsional)</small></span>
+                  <IsianCari value={pegawaiNama} onChange={setPegawaiNama} maxLength={100}
+                    opsi={pegawai.map((p) => ({ nilai: p.nama, ket: p.jabatan }))}
+                    placeholder={bidangId ? 'Ketik nama pegawai' : 'Pilih bidang terlebih dahulu'} />
+                </label>
+                <label className="kx-f"><span className="kx-lbl">Instansi/Asal <small>(opsional)</small></span>
+                  <input value={instansi} onChange={(e) => setInstansi(e.target.value)} placeholder="Contoh: PT Maju Jaya, Kecamatan Coblong, atau pribadi" />
+                </label>
+                <label className="kx-f"><span className="kx-lbl">Keperluan<i className="req">*</i></span>
+                  <textarea value={keperluan} onChange={(e) => setKeperluan(e.target.value)} rows={4} placeholder="Jelaskan keperluan kunjungan secara singkat" />
+                </label>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {langkah === 3 && (
+          <div className="kx-dua kx-dua-foto">
+            <section className="kx-panel kx-panel-foto">
+              <h2>Foto Anda</h2>
+              <p className="kx-ket">Lihat ke kamera dan pastikan wajah berada di dalam bingkai.</p>
+              {foto ? (
+                <div className="kamera">
+                  <div className="kam-frame done"><img src={fotoURL} alt="Foto Anda" /><span className="kam-ok">✓ Foto tersimpan</span></div>
+                  <button type="button" className="secondary kam-btn" onClick={() => setFoto(null)}><Ico size={26} d={I.ulang} /> Ambil Ulang</button>
+                </div>
+              ) : <Kamera onCapture={setFoto} />}
+            </section>
+            <section className="kx-panel">
+              <h2>Periksa Data Anda</h2>
+              <dl className="kx-ringkas">
+                <div><dt>Nama</dt><dd>{tamu.nama || '—'}</dd></div>
+                <div><dt>NIK</dt><dd className="mono">{samarkanNIK(tamu.nik) || '—'}</dd></div>
+                <div><dt>Bidang tujuan</dt><dd>{bidangTerpilih?.nama || '—'}</dd></div>
+                {pegawaiNama.trim() && <div><dt>Pegawai</dt><dd>{pegawaiNama}</dd></div>}
+                {instansi.trim() && <div><dt>Instansi/Asal</dt><dd>{instansi}</dd></div>}
+                <div><dt>Keperluan</dt><dd>{keperluan || '—'}</dd></div>
+              </dl>
+              <p className="kx-ket">Data akan diterima resepsionis. Anda tidak perlu menunggu di depan layar ini.</p>
+            </section>
+          </div>
+        )}
+      </main>
+
+      <footer className="kx-bawah">
+        <button type="button" className="secondary kx-nav" onClick={mundur}><Ico size={32} d={I.kiri} />Kembali</button>
+        <span className="kx-hal">Langkah {langkah + 1} dari {LANGKAH.length}</span>
+        {terakhir ? (
+          <button type="button" className="kx-nav kx-utama" onClick={kirim} disabled={menyimpan}>
+            {menyimpan ? 'Mengirim…' : 'Kirim Data Kunjungan'}<Ico size={32} d={I.kirim} />
+          </button>
+        ) : (
+          <button type="button" className="kx-nav kx-utama" onClick={lanjut}>Lanjut<Ico size={32} d={I.kanan} /></button>
+        )}
+      </footer>
+
+      {peringatanDiam}
       {scan && <ScanKTP dukcapil={false} onHasil={pakaiKTP} onTutup={() => setScan(false)} />}
-    </form>
+    </div>
   )
 }

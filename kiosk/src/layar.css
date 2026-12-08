@@ -1,0 +1,206 @@
+/* ==========================================================================
+   Tata letak kiosk untuk monitor sentuh kapasitif 22" Full HD 1920x1080 (landscape).
+   - Satu layar penuh tanpa scroll halaman (100vh); isi panjang dipecah per langkah.
+   - Ukuran memakai rem yang mengikuti lebar layar: 1 rem = 20px pada 1920px,
+     sehingga tata letak sama persis di layar kiosk dan tetap proporsional saat diuji di laptop.
+   - Target sentuh minimal ~64px (3.2rem), tanpa ketergantungan pada hover.
+   Dimuat setelah kiosk.css sehingga menimpa gaya bawaan untuk komponen bersama.
+   ========================================================================== */
+
+html { font-size: clamp(12px, calc(100vw / 96), 22px); }
+body { font-size: 1rem; overflow: hidden; }
+.kx { height: 100vh; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--text);
+  user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.kx input, .kx textarea { user-select: text; -webkit-user-select: text; }
+.kx button { touch-action: manipulation; }
+.kx button:active:not(:disabled) { filter: brightness(.9); transform: scale(.985); }
+.kx .req { color: var(--err); font-style: normal; margin-left: .2rem; }
+
+/* ---------- Kontrol isian berukuran sentuh ---------- */
+.kx input, .kx select, .kx textarea { font-size: 1.05rem; border-radius: .7rem; border: 2px solid #cfd9e5; }
+.kx input, .kx select { min-height: 3.3rem; padding: 0 1rem; }
+.kx textarea { padding: .8rem 1rem; resize: none; line-height: 1.45; }
+.kx input:focus, .kx select:focus, .kx textarea:focus { border-color: var(--primary-light); box-shadow: 0 0 0 .25rem rgba(26,115,196,.18); outline: none; }
+.kx select { background-position: right 1rem center; padding-right: 2.6rem; }
+.kx-f { display: flex; flex-direction: column; gap: .4rem; min-width: 0; grid-column: span 12; color: var(--text); }
+.kx-f input, .kx-f select, .kx-f textarea, .kx-f .ic { width: 100%; }
+.kx-lbl { font-size: .9rem; font-weight: 700; color: #2c3a4a; }
+.kx-lbl small { font-weight: 500; color: var(--muted); }
+.kx-grid { gap: 1.1rem 1.2rem; }
+.kx .s2 { grid-column: span 2; } .kx .s3 { grid-column: span 3; } .kx .s6 { grid-column: span 6; } .kx .s8 { grid-column: span 8; } .kx .s12 { grid-column: span 12; }
+.kx-ket { margin: 0 0 1rem; color: var(--muted); font-size: .95rem; line-height: 1.45; }
+
+/* Isian dengan saran (wilayah, pegawai): daftar pilihan besar untuk jari */
+.kx .ic input { padding-right: 2.6rem; }
+.kx .ic-panah { right: 1rem; font-size: 1rem; }
+.kx .ic-daftar { max-height: 18rem; padding: .3rem; border-radius: .8rem; }
+.kx .ic-daftar li { padding: .9rem 1rem; font-size: 1rem; min-height: 3.2rem; align-items: center; }
+.kx .ic-daftar li small { font-size: .85rem; }
+
+/* ---------- Bingkai: atas / isi / bawah ---------- */
+.kx-bingkai { display: grid; grid-template-rows: 5.6rem minmax(0, 1fr) 6.2rem; }
+.kx-atas { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1.5rem; padding: 0 2rem;
+  background: #fff; border-bottom: .2rem solid var(--accent); box-shadow: 0 .1rem .6rem rgba(7,54,95,.08); }
+.kx-atas-judul { text-align: center; font-size: 1.4rem; font-weight: 800; color: var(--primary-dark); }
+.kx-merek { display: flex; align-items: center; gap: .9rem; min-width: 0; }
+.kx-merek img { height: 3.6rem; width: auto; flex: none; }
+.kx-merek b { display: block; font-size: .95rem; color: var(--primary-dark); line-height: 1.25; }
+.kx-merek span { font-size: .85rem; color: var(--muted); }
+.kx-batal { min-height: 3.2rem; padding: 0 1.6rem; font-size: 1rem; border-radius: .7rem; border-width: 2px; }
+
+.kx-isi { min-height: 0; overflow: auto; padding: 1.5rem 2rem; position: relative; max-width: none; margin: 0; }
+.kx-pesan { position: absolute; left: 50%; top: .9rem; transform: translateX(-50%); z-index: 20; margin: 0; min-width: 36rem; max-width: 70rem;
+  padding: .9rem 1.4rem; font-size: 1.05rem; font-weight: 600; border-radius: .8rem; text-align: center; box-shadow: 0 .4rem 1.2rem rgba(7,54,95,.15); }
+
+.kx-bawah { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 0 2rem; background: #fff; border-top: 1px solid var(--border); }
+.kx-hal { color: var(--muted); font-size: 1rem; font-weight: 600; }
+.kx-nav { display: inline-flex; align-items: center; justify-content: center; gap: .7rem; min-height: 4.2rem; min-width: 15rem; padding: 0 2rem;
+  font-size: 1.25rem; font-weight: 700; border-radius: 1rem; border-width: 2px; }
+.kx-utama { min-width: 22rem; background: linear-gradient(90deg, var(--primary-dark), var(--primary-light)); border: none; box-shadow: 0 .4rem 1rem rgba(10,77,140,.25); }
+.kx-utama:disabled { background: #9fb3c8; box-shadow: none; opacity: 1; }
+
+/* Indikator langkah: bisa disentuh untuk kembali ke langkah sebelumnya */
+.kx-langkah { display: flex; justify-content: center; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.kx-langkah li { position: relative; }
+.kx-langkah li + li::before { content: ''; position: absolute; left: -.6rem; top: 50%; width: .6rem; height: 2px; background: #cfd9e5; }
+.kx-langkah button { display: flex; align-items: center; gap: .7rem; min-height: 3.6rem; padding: .4rem 1.1rem .4rem .5rem; border-radius: 2rem;
+  background: transparent; border: 2px solid transparent; color: var(--muted); font-weight: 500; text-align: left; }
+.kx-langkah button:disabled { opacity: 1; cursor: default; }
+.kx-langkah .n { width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: #e6edf5; color: var(--muted); font-weight: 800; font-size: 1.1rem; }
+.kx-langkah .t { display: flex; flex-direction: column; line-height: 1.2; white-space: nowrap; }
+.kx-langkah .t b { font-size: 1rem; }
+.kx-langkah .t small { font-size: .78rem; }
+.kx-langkah li.aktif button { background: #e8f1fb; border-color: var(--primary-light); color: var(--primary-dark); }
+.kx-langkah li.aktif .n { background: var(--primary); color: #fff; box-shadow: inset 0 -.2rem 0 var(--accent); }
+.kx-langkah li.lewat button { color: var(--ok); cursor: pointer; }
+.kx-langkah li.lewat .n { background: var(--ok); color: #fff; }
+
+/* ---------- Panel isi ---------- */
+.kx-panel { background: #fff; border: 1px solid var(--border); border-radius: 1.2rem; padding: 1.6rem 1.8rem; box-shadow: 0 .1rem .4rem rgba(20,32,46,.05); min-width: 0; }
+.kx-panel h2 { margin: 0 0 .4rem; font-size: 1.35rem; color: var(--primary-dark); padding-left: .8rem; border-left: .3rem solid var(--accent); }
+.kx-panel h2 + .kx-grid, .kx-panel h2 + .kx-tumpuk, .kx-panel h2 + .kx-bidang, .kx-panel h2 + .kx-ringkas { margin-top: 1.2rem; }
+.kx-dua { display: grid; grid-template-columns: 30rem minmax(0, 1fr); gap: 1.5rem; height: 100%; align-items: stretch; }
+.kx-dua-rata { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.kx-dua-foto { grid-template-columns: 40rem minmax(0, 1fr); }
+.kx-lebar { max-width: 76rem; margin: 0 auto; }
+.kx-tumpuk { display: flex; flex-direction: column; gap: 1.2rem; }
+
+/* Langkah 1: tombol baca KTP */
+.kx-panel-ktp { display: flex; flex-direction: column; gap: 1rem; }
+.kx-panel-ktp .kx-ket { margin: 0; }
+.kx-besar { display: flex; align-items: center; gap: 1.2rem; min-height: 7rem; padding: 1rem 1.4rem; border-radius: 1rem; text-align: left; font-size: 1rem;
+  background: linear-gradient(90deg, var(--primary-dark), var(--primary-light)); border: none; box-shadow: 0 .4rem 1rem rgba(10,77,140,.22); }
+.kx-besar.secondary { background: #fff; color: var(--primary); border: 2px solid var(--primary); box-shadow: none; }
+.kx-besar b { display: block; font-size: 1.4rem; }
+.kx-besar small { display: block; font-size: .9rem; font-weight: 500; opacity: .85; margin-top: .15rem; }
+.kx-besar svg { width: 3.2rem; height: 3.2rem; flex: none; }
+.kx-panel-ktp .kx-f { margin-top: auto; }
+.kx-nik { font-family: ui-monospace, monospace; font-size: 1.6rem !important; letter-spacing: .15em; min-height: 4rem !important; }
+
+/* Langkah 3: bidang sebagai tombol pilihan, bukan dropdown */
+.kx-bidang { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; max-height: 33rem; overflow: auto; padding: .2rem; }
+.kx-bidang button { min-height: 4.4rem; padding: .8rem 1.2rem; border-radius: .9rem; text-align: left; font-size: 1.05rem; font-weight: 600; line-height: 1.3;
+  background: #fff; color: var(--primary-dark); border: 2px solid #cfd9e5; }
+.kx-bidang button.on { background: #e8f1fb; border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); color: var(--primary); }
+.kx-bidang button.on::before { content: '✓  '; font-weight: 800; }
+
+/* Langkah 4: foto dan ringkasan */
+.kx-panel-foto { display: flex; flex-direction: column; align-items: center; }
+.kx-panel-foto h2, .kx-panel-foto .kx-ket { align-self: stretch; }
+.kx-panel-foto .kamera { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.kx-panel-foto .kam-frame { height: min(25rem, calc(100vh - 27rem)); width: auto; aspect-ratio: 4 / 3; margin-bottom: 1rem; border-radius: 1rem; }
+.kx .kam-btn { width: 33.3rem; max-width: 100%; min-height: 4rem; font-size: 1.15rem; border-radius: .9rem; display: inline-flex; align-items: center; justify-content: center; gap: .6rem; }
+.kx .kam-ok { font-size: .95rem; padding: .35rem .9rem; left: .8rem; bottom: .8rem; }
+.kx .kam-empty { font-size: 1rem; }
+.kx-ringkas { margin: 0 0 1.2rem; display: flex; flex-direction: column; }
+.kx-ringkas div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1rem; padding: .85rem 0; border-bottom: 1px dashed var(--border); }
+.kx-ringkas dt { color: var(--muted); font-weight: 600; font-size: .95rem; }
+.kx-ringkas dd { margin: 0; font-size: 1.1rem; font-weight: 600; color: var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- Layar awal (siaga) ---------- */
+.kx-siaga { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.kx-siaga-kiri { display: flex; flex-direction: column; padding: 3rem 4rem; position: relative; overflow: hidden;
+  background: radial-gradient(60rem 30rem at 0% 100%, #dbe9f8 0%, transparent 70%), linear-gradient(160deg, #f7fbff, #e8f1fb); }
+.kx-siaga-kiri .kx-merek img { height: 5.5rem; }
+.kx-siaga-kiri .kx-merek b { font-size: 1.3rem; }
+.kx-siaga-kiri .kx-merek span { font-size: 1.15rem; }
+.kx-sapa { margin: auto 0; }
+.kx-sapa h1 { margin: 0; font-size: 5.2rem; line-height: 1.02; font-weight: 800; letter-spacing: -.02em; color: var(--primary-dark); }
+.kx-sapa h1 em { display: block; font-style: normal; color: #1561d6; }
+.kx-garis { display: flex; margin: 1.6rem 0 1.8rem; }
+.kx-garis i { height: .45rem; border-radius: .3rem; }
+.kx-garis i:first-child { width: 6rem; background: var(--accent); }
+.kx-garis i:last-child { width: 2rem; background: #fde9b0; margin-left: -.3rem; }
+.kx-sapa p { margin: 0; max-width: 40rem; font-size: 1.45rem; line-height: 1.5; color: #22303f; }
+.kx-waktu { display: flex; align-items: baseline; gap: 1.2rem; color: var(--primary-dark); }
+.kx-waktu b { font-size: 2.6rem; font-weight: 800; }
+.kx-waktu span { font-size: 1.2rem; color: #3b4857; }
+
+.kx-siaga-kanan { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4rem; padding: 3rem; position: relative;
+  background: linear-gradient(160deg, var(--primary-dark), var(--primary) 60%, var(--primary-light)); color: #fff; }
+.kx-mulai { display: flex; flex-direction: column; align-items: center; gap: 1rem; width: 30rem; height: 30rem; border-radius: 50%; border: .5rem solid rgba(255,255,255,.35);
+  background: #fff; color: var(--primary-dark); box-shadow: 0 1.5rem 3rem rgba(0,0,0,.25), 0 0 0 1.6rem rgba(255,255,255,.08); justify-content: center;
+  animation: kx-denyut 2.4s ease-in-out infinite; }
+.kx-mulai:hover:not(:disabled) { background: #fff; }
+.kx-mulai-ic { color: var(--primary); }
+.kx-mulai-ic svg { width: 6rem; height: 6rem; }
+.kx-mulai b { font-size: 2.1rem; font-weight: 800; }
+.kx-mulai > span:last-child { font-size: 1.1rem; color: var(--muted); font-weight: 600; }
+@keyframes kx-denyut { 0%, 100% { box-shadow: 0 1.5rem 3rem rgba(0,0,0,.25), 0 0 0 1.6rem rgba(255,255,255,.08); } 50% { box-shadow: 0 1.5rem 3rem rgba(0,0,0,.25), 0 0 0 2.6rem rgba(255,255,255,.14); } }
+@media (prefers-reduced-motion: reduce) { .kx-mulai { animation: none; } }
+.kx-tutup-ic { width: 20rem; height: 20rem; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); }
+.kx-tutup-ic svg { width: 9rem; height: 9rem; }
+.kx-alur { display: flex; gap: 1.6rem; margin: 0; padding: 0; list-style: none; font-size: 1.05rem; font-weight: 600; opacity: .92; }
+.kx-alur li { display: flex; align-items: center; gap: .55rem; }
+.kx-alur span { width: 2.1rem; height: 2.1rem; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.18); font-weight: 800; }
+.kx-keluar { position: absolute; right: 1.5rem; bottom: 1.2rem; background: none !important; border: none; color: rgba(255,255,255,.55); font-size: .85rem; text-decoration: underline; padding: .6rem; min-height: 0; }
+
+/* ---------- Persetujuan ---------- */
+.kx-setuju { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1.4rem; max-width: 64rem; margin: 0 auto; width: 100%; }
+.kx-setuju-ic { width: 8rem; height: 8rem; border-radius: 50%; display: grid; place-items: center; background: #e4effb; color: var(--primary); }
+.kx-setuju-ic svg { width: 4.2rem; height: 4.2rem; }
+.kx-setuju h2 { margin: 0; font-size: 2.2rem; color: var(--primary-dark); }
+.kx-setuju p { margin: 0; font-size: 1.35rem; line-height: 1.6; color: #2b3a4c; }
+.kx-centang { display: flex; align-items: center; gap: 1.2rem; width: 100%; min-height: 6rem; padding: 1rem 1.6rem; border-radius: 1rem; text-align: left;
+  background: #fff; color: var(--text); border: 2px solid #cfd9e5; font-size: 1.3rem; font-weight: 600; }
+.kx-centang:hover:not(:disabled) { background: #fff; }
+.kx-centang.on { border-color: var(--ok); background: #f1faf4; }
+.kx-centang.on:hover:not(:disabled) { background: #f1faf4; }
+.kx-kotak { width: 3.2rem; height: 3.2rem; flex: none; border-radius: .7rem; border: 2px solid #9fb3c8; display: grid; place-items: center; background: #fff; color: #fff; }
+.kx-centang.on .kx-kotak { background: var(--ok); border-color: var(--ok); }
+.kx-kotak svg { width: 2.2rem; height: 2.2rem; }
+
+/* ---------- Selesai ---------- */
+.kx-selesai { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.3rem; text-align: center; padding: 2rem; }
+.kx-sukses { width: 10rem; height: 10rem; border-radius: 50%; display: grid; place-items: center; background: #e7f5ec; color: var(--ok); }
+.kx-sukses svg { width: 6rem; height: 6rem; }
+.kx-selesai h1 { margin: 0; font-size: 3.2rem; color: var(--primary-dark); }
+.kx-selesai p { margin: 0; font-size: 1.4rem; color: #2b3a4c; max-width: 52rem; }
+.kx-nomor { display: flex; flex-direction: column; gap: .2rem; padding: 1.2rem 3rem; border-radius: 1rem; background: #fff; border: 2px dashed var(--primary-light); margin: .6rem 0; }
+.kx-nomor span { font-size: 1rem; color: var(--muted); font-weight: 600; }
+.kx-nomor b { font-size: 3.4rem; color: var(--primary); line-height: 1.1; }
+.kx-selesai small { font-size: 1rem; color: var(--muted); }
+
+/* ---------- Dialog ---------- */
+.kx-modal { z-index: 60; }
+.kx .modal-box.kx-diam, .kx-diam { width: 40rem; max-width: 92vw; padding: 2.2rem 2.4rem; gap: 1rem; align-items: center; text-align: center; border-radius: 1.4rem; }
+.kx-diam-n { width: 6rem; height: 6rem; border-radius: 50%; display: grid; place-items: center; background: #fff5e0; color: var(--warn); font-size: 2.6rem; font-weight: 800; }
+.kx-diam h3 { margin: 0; font-size: 1.8rem; color: var(--primary-dark); }
+.kx-diam p { margin: 0; font-size: 1.2rem; color: #3b4857; }
+.kx-diam-aksi { display: grid; grid-template-columns: 1fr 1.4fr; gap: 1rem; width: 100%; margin-top: .6rem; }
+.kx-diam-aksi button { min-height: 4.2rem; font-size: 1.15rem; border-radius: .9rem; border-width: 2px; }
+
+/* Modal Foto KTP (komponen bersama) diperbesar untuk layar sentuh */
+.kx .modal-box.scan { width: 56rem; max-width: 94vw; padding: 1.6rem 1.8rem; gap: 1rem; border-radius: 1.4rem; }
+.kx .scan-head h3 { font-size: 1.5rem; }
+.kx .scan-x { min-width: 3.6rem; min-height: 3.6rem; font-size: 2.4rem; }
+.kx .scan-frame { max-height: 52vh; aspect-ratio: 16 / 10; margin: 0 auto; width: 100%; }
+.kx .scan-tip, .kx .scan-info { font-size: 1rem; }
+.kx .scan-note { font-size: .85rem; }
+.kx .scan-act > * { min-height: 4rem; font-size: 1.15rem; border-radius: .9rem; }
+.kx .scan-hasil input.nik { font-size: 1.5rem; min-height: 3.8rem; }
+.kx .scan-hasil .f-lbl { font-size: .95rem; }
+.kx .modal-box .alert { font-size: 1rem; }
+.kx-atas > :last-child { justify-self: end; }
+.kx-atas .kx-merek { white-space: nowrap; }
