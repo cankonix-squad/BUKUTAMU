@@ -7,7 +7,9 @@
    Dimuat setelah kiosk.css sehingga menimpa gaya bawaan untuk komponen bersama.
    ========================================================================== */
 
-html { font-size: clamp(12px, calc(100vw / 96), 22px); }
+/* 1 rem = 20px di 1920x1080. Diambil yang terkecil dari lebar/96 dan tinggi/54 agar layar
+   yang lebih pendek dari 16:9 (16:10, 4:3) tetap muat satu layar tanpa terpotong. */
+html { font-size: clamp(10px, min(calc(100vw / 96), calc(100vh / 54)), 22px); }
 body { font-size: 1rem; overflow: hidden; }
 .kx { height: 100vh; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--text);
   user-select: none; -webkit-user-select: none; touch-action: manipulation; }
@@ -204,3 +206,56 @@ body { font-size: 1rem; overflow: hidden; }
 .kx .modal-box .alert { font-size: 1rem; }
 .kx-atas > :last-child { justify-self: end; }
 .kx-atas .kx-merek { white-space: nowrap; }
+
+/* ==========================================================================
+   Responsif untuk layar selain kiosk utama. Prioritas tetap 1920x1080 landscape:
+   aturan di bawah hanya aktif di layar sempit atau portrait (tablet, HP),
+   sehingga tampilan di monitor kiosk tidak berubah.
+   ========================================================================== */
+@media (max-width: 1100px), (max-aspect-ratio: 5/4) {
+  html { font-size: clamp(11px, calc(100vw / 56), 18px); }
+  .kx-bingkai { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .kx-atas { padding: .8rem 1.2rem; gap: 1rem; }
+  .kx-atas .kx-merek b, .kx-atas .kx-merek span { display: none; }
+  .kx-atas-judul { font-size: 1.15rem; }
+  .kx-isi { padding: 1rem 1.2rem; }
+  .kx-bawah { padding: .8rem 1.2rem; gap: 1rem; }
+  .kx-nav, .kx-utama { min-width: 0; flex: 1; padding: 0 1rem; font-size: 1.1rem; }
+  .kx-hal { display: none; }
+  .kx-pesan { min-width: 0; width: calc(100% - 2.4rem); }
+
+  .kx-langkah { gap: .3rem; }
+  .kx-langkah button { padding: .3rem; min-height: 3.2rem; }
+  .kx-langkah li:not(.aktif) .t { display: none; }
+  .kx-langkah li + li::before { left: -.3rem; width: .3rem; }
+
+  .kx-dua, .kx-dua-rata, .kx-dua-foto { grid-template-columns: minmax(0, 1fr); height: auto; gap: 1rem; }
+  .kx-panel { padding: 1.2rem; }
+  .kx .s2, .kx .s3, .kx .s8 { grid-column: span 6; }
+  .kx-bidang { max-height: none; }
+  .kx-panel-foto .kam-frame { height: auto; width: min(100%, 30rem); }
+
+  .kx-siaga { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .kx-siaga-kiri { padding: 1.6rem 1.6rem 1.2rem; }
+  .kx-sapa { margin: 1.4rem 0; }
+  .kx-sapa h1 { font-size: 3.2rem; }
+  .kx-sapa p { font-size: 1.15rem; }
+  .kx-siaga-kanan { padding: 1.6rem; gap: 1.6rem; }
+  .kx-mulai { width: min(22rem, 70vw); height: min(22rem, 70vw); }
+  .kx-tutup-ic { width: 14rem; height: 14rem; }
+  .kx-alur { flex-wrap: wrap; justify-content: center; gap: .8rem 1.2rem; }
+
+  .kx-setuju h2 { font-size: 1.7rem; }
+  .kx-setuju p { font-size: 1.1rem; }
+  .kx-selesai h1 { font-size: 2.4rem; }
+  .kx-nomor b { font-size: 2.6rem; }
+  .kx-diam-aksi { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  html { font-size: 14px; }
+  .kx .s2, .kx .s3, .kx .s6, .kx .s8 { grid-column: span 12; }
+  .kx-bidang { grid-template-columns: minmax(0, 1fr); }
+  .kx-ringkas div { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+  .kx-langkah .t { display: none !important; }
+  .kx-sapa h1 { font-size: 2.6rem; }
+}
