@@ -242,9 +242,11 @@ function TabLayanan() {
         </form>
       </section>
 
-      <section className="card dk-card">
-        <h2>Akun Kiosk</h2>
-        <p className="muted">Akun kiosk hanya bisa membuka layar persetujuan dan form mandiri. Riwayat tamu dan data Dukcapil tidak dapat diakses.</p>
+      <section className="card dk-card ak-card">
+        <div className="ak-head">
+          <h2>Akun Kiosk</h2>
+          <p className="muted">Akun kiosk hanya bisa membuka layar persetujuan dan form mandiri. Riwayat tamu dan data Dukcapil tidak dapat diakses.</p>
+        </div>
         {errAkun && <div className="alert error">{errAkun}</div>}
         <div className="dk-table-wrap">
           <table className="dk-table">
@@ -262,13 +264,18 @@ function TabLayanan() {
             </tbody>
           </table>
         </div>
-        <form className="g12" onSubmit={tambahAkun}>
-          <Field label="Username"><input required value={akun.username} onChange={(e) => setAkun({ ...akun, username: e.target.value })} autoComplete="off" /></Field>
-          <Field label="Nama lokasi/akun"><input required value={akun.nama} onChange={(e) => setAkun({ ...akun, nama: e.target.value })} placeholder="Kiosk Lobi Utama" /></Field>
-          <Field label="Password (min. 8 karakter)"><input required type="password" minLength={8} value={akun.password} onChange={(e) => setAkun({ ...akun, password: e.target.value })} autoComplete="new-password" /></Field>
-          <div className="row s12"><button type="submit">+ Tambah Akun Kiosk</button></div>
+        <form className="ak-tambah" onSubmit={tambahAkun}>
+          <div className="ft-sub">Tambah akun kiosk</div>
+          <div className="g12">
+            <label className="f s3"><span className="f-lbl">Username</span><input required value={akun.username} onChange={(e) => setAkun({ ...akun, username: e.target.value })} placeholder="kiosk-lobi" autoComplete="off" /></label>
+            <label className="f s6"><span className="f-lbl">Nama lokasi/akun</span><input required value={akun.nama} onChange={(e) => setAkun({ ...akun, nama: e.target.value })} placeholder="Kiosk Lobi Utama" /></label>
+            <label className="f s3"><span className="f-lbl">Password (min. 8 karakter)</span><input required type="password" minLength={8} value={akun.password} onChange={(e) => setAkun({ ...akun, password: e.target.value })} autoComplete="new-password" /></label>
+          </div>
+          <div className="ak-aksi">
+            <p className="muted">Ubah status atau reset password akun kiosk lewat tab Pengguna.</p>
+            <button type="submit">+ Tambah Akun Kiosk</button>
+          </div>
         </form>
-        <p className="muted">Ubah status atau reset password akun kiosk lewat tab Pengguna.</p>
       </section>
     </>
   )
