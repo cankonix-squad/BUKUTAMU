@@ -228,3 +228,17 @@ export function uraiKTP(teks) {
 
   return Object.fromEntries(Object.entries(d).filter(([, v]) => v))
 }
+
+// Label kolom hasil bacaan KTP, dipakai untuk memberi tahu kolom apa saja yang terbaca.
+export const LABEL_KTP = {
+  nama: 'Nama', tempat_lahir: 'Tempat Lahir', tanggal_lahir: 'Tanggal Lahir', jenis_kelamin: 'Jenis Kelamin',
+  golongan_darah: 'Gol. Darah', agama: 'Agama', status_perkawinan: 'Status Perkawinan', pekerjaan: 'Pekerjaan',
+  kewarganegaraan: 'Kewarganegaraan', provinsi: 'Provinsi', kabupaten_kota: 'Kota/Kabupaten', alamat: 'Alamat',
+  rt: 'RT', rw: 'RW', kelurahan: 'Kelurahan', kecamatan: 'Kecamatan',
+}
+
+// kolomTerbaca mengembalikan label kolom (selain NIK) yang berhasil dibaca dari KTP.
+export const kolomTerbaca = (d) => Object.keys(LABEL_KTP).filter((k) => d?.[k]).map((k) => LABEL_KTP[k])
+
+// Di bawah batas ini hasil bacaan dianggap kurang: tamu disarankan foto ulang.
+export const MIN_TERBACA = 4

@@ -4,7 +4,7 @@ import { api, session } from '@shared/api'
 import Kamera from '@shared/components/Kamera'
 import ScanKTP from '@shared/components/ScanKTP'
 import IsianCari from '@shared/components/IsianCari'
-import { agenKTP } from '@shared/ktp'
+import { agenKTP, kolomTerbaca, MIN_TERBACA } from '@shared/ktp'
 import { logoGagal, useIdentitas } from '@shared/identitas'
 import { useWilayah, cari } from '@shared/wilayah'
 import { kosong, identitasFields, alamatKTPFields } from '@shared/formTamuData'
@@ -153,7 +153,10 @@ export default function Kiosk() {
   function pakaiKTP(d) {
     setScan(false)
     setTamu((t) => ({ ...t, ...Object.fromEntries(Object.entries(d).filter(([k]) => k in kosong)) }))
-    setPesan({ tipe: 'ok', teks: 'Data terbaca dari foto KTP. Periksa dan lengkapi sesuai KTP asli.' })
+    const n = kolomTerbaca(d).length
+    setPesan(n >= MIN_TERBACA
+      ? { tipe: 'ok', teks: 'Data terbaca dari foto KTP. Periksa dan lengkapi sesuai KTP asli.' }
+      : { tipe: 'warn', teks: n ? 'Hanya sebagian data terbaca dari foto KTP. Lengkapi kolom yang masih kosong sesuai KTP asli.' : 'Data KTP tidak terbaca dari foto. Silakan isi data sesuai KTP asli.' })
   }
 
   async function tapKTP() {

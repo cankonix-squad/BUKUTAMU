@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ocrKTP, siapkanOCR } from '../ktp'
+import { ocrKTP, siapkanOCR, kolomTerbaca, MIN_TERBACA } from '../ktp'
 
 // Modal untuk memotret KTP (webcam) atau mengunggah foto KTP, lalu membacanya dengan OCR.
 // onHasil(data) dipanggil setelah petugas memeriksa dan menyetujui NIK hasil bacaan.
@@ -13,8 +13,7 @@ export default function ScanKTP({ dukcapil, onHasil, onTutup }) {
   const [pratinjau, setPratinjau] = useState(null)
   const [kameraOn, setKameraOn] = useState(false)
 
-  useEffect(() => {
-    siapkanOCR() // mulai unduh mesin OCR selagi petugas memposisikan KTP
+  function mulaiKamera() {
     let batal = false
     navigator.mediaDevices?.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: 'environment' } })
       .then((s) => {
@@ -24,10 +23,28 @@ export default function ScanKTP({ dukcapil, onHasil, onTutup }) {
         if (videoRef.current) { videoRef.current.srcObject = s; videoRef.current.play().catch(() => {}) }
       })
       .catch(() => setErr('Kamera tidak dapat diakses. Anda tetap bisa mengunggah foto KTP.'))
+    return () => { batal = true }
+  }
+
+  useEffect(() => {
+    siapkanOCR() // mulai unduh mesin OCR selagi petugas memposisikan KTP
+    const hentikan = mulaiKamera()
     const esc = (e) => e.key === 'Escape' && onTutup()
     window.addEventListener('keydown', esc)
-    return () => { batal = true; stopKamera(); window.removeEventListener('keydown', esc) }
+    return () => { hentikan(); stopKamera(); window.removeEventListener('keydown', esc) }
   }, [])
+
+  // Saat kembali ke mode kamera (foto ulang), sambungkan lagi stream ke elemen video yang baru.
+  useEffect(() => {
+    if (!pratinjau && streamRef.current && videoRef.current && videoRef.current.srcObject !== streamRef.current) {
+      videoRef.current.srcObject = streamRef.current; videoRef.current.play().catch(() => {})
+    }
+  }, [pratinjau, kameraOn])
+
+  function fotoUlang() {
+    setPratinjau(null); setHasil(null); setNik(''); setErr('')
+    mulaiKamera()
+  }
 
   useEffect(() => () => pratinjau && URL.revokeObjectURL(pratinjau), [pratinjau])
 
@@ -67,7 +84,8 @@ export default function ScanKTP({ dukcapil, onHasil, onTutup }) {
   }
 
   const nikValid = /^\d{16}$/.test(nik)
-  const terbaca = hasil ? Object.keys(hasil).filter((k) => !['teks', 'nik'].includes(k)).length : 0
+  const terbaca = hasil ? kolomTerbaca(hasil) : []
+  const kurang = hasil && terbaca.length < MIN_TERBACA
 
   return (
     <div className="modal" onClick={onTutup}>
@@ -79,10 +97,16 @@ export default function ScanKTP({ dukcapil, onHasil, onTutup }) {
 
         <div className="scan-frame">
           {pratinjau ? <img src={pratinjau} alt="Foto KTP" /> : <video ref={videoRef} autoPlay playsInline muted />}
-          {!pratinjau && <span className="scan-guide" aria-hidden="true" />}
+          {!pratinjau && <span className="scan-guide" aria-hidden="true"><b>Posisikan KTP di dalam bingkai</b></span>}
           {proses !== null && <div className="scan-busy"><span>{proses.teks} {Math.round(proses.nilai * 100)}%</span><i style={{ width: `${proses.nilai * 100}%` }} /></div>}
         </div>
-        {!pratinjau && <p className="scan-tip">Letakkan KTP di dalam bingkai, pastikan tidak silau dan tulisan tajam.</p>}
+        {!pratinjau && (
+          <ul className="scan-tips">
+            <li><b>Dekatkan</b> KTP hingga memenuhi bingkai</li>
+            <li><b>Luruskan</b> dan jangan tutupi tulisan dengan jari</li>
+            <li><b>Terang &amp; tajam</b>: tidak silau, tahan diam sebentar</li>
+          </ul>
+        )}
 
         {err && <div className="alert warn">{err}</div>}
 
@@ -92,13 +116,16 @@ export default function ScanKTP({ dukcapil, onHasil, onTutup }) {
               <input className="nik" inputMode="numeric" maxLength={16} value={nik} onChange={(e) => setNik(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (nikValid) onHasil({ ...hasil, nik }) } }} />
             </label>
             {hasil.peringatan && <div className="alert warn">{hasil.peringatan}</div>}
-            <p className="scan-info">{hasil.nama ? <>Nama terbaca: <b>{hasil.nama}</b>. </> : null}{terbaca}{dukcapil ? ' kolom lain terbaca dan dipakai bila NIK tidak ditemukan di Dukcapil.' : ' kolom lain terbaca dan diisikan ke form untuk diperiksa.'}</p>
+            {kurang
+              ? <div className="alert warn">{terbaca.length ? <>Hanya terbaca: <b>{terbaca.join(', ')}</b>. </> : 'Tulisan KTP hampir tidak terbaca. '}Sebaiknya foto ulang dengan KTP lebih dekat, lurus, dan terang, atau isi data secara manual.</div>
+              : <p className="scan-info">Terbaca: <b>{terbaca.join(', ')}</b>.{dukcapil ? ' Dipakai bila NIK tidak ditemukan di Dukcapil.' : ' Data diisikan ke form untuk diperiksa.'}</p>}
           </div>
         )}
 
         <div className="scan-act">
           {!pratinjau && <button type="button" onClick={potret} disabled={!kameraOn}>Potret KTP</button>}
           {pratinjau && proses === null && <button type="button" className="secondary" onClick={onTutup}>Batal</button>}
+          {pratinjau && proses === null && <button type="button" className="secondary" onClick={fotoUlang}>Foto Ulang</button>}
           {hasil && <button type="button" disabled={!nikValid} onClick={() => onHasil({ ...hasil, nik })}>{dukcapil ? 'Pakai & Cek Dukcapil' : 'Pakai Data Ini'}</button>}
           {!pratinjau && <label className="secondary scan-up">Unggah foto<input type="file" accept="image/*" onChange={unggah} hidden /></label>}
         </div>

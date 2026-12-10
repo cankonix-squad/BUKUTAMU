@@ -198,7 +198,8 @@ body { font-size: 1rem; overflow: hidden; }
 .kx .scan-head h3 { font-size: 1.5rem; }
 .kx .scan-x { min-width: 3.6rem; min-height: 3.6rem; font-size: 2.4rem; }
 .kx .scan-frame { max-height: 52vh; aspect-ratio: 16 / 10; margin: 0 auto; width: 100%; }
-.kx .scan-tip, .kx .scan-info { font-size: 1rem; }
+.kx .scan-tip, .kx .scan-info, .kx .scan-tips li { font-size: 1rem; }
+.kx .scan-guide b { font-size: 1rem; padding: .3rem .9rem; }
 .kx .scan-note { font-size: .85rem; }
 .kx .scan-act > * { min-height: 4rem; font-size: 1.15rem; border-radius: .9rem; }
 .kx .scan-hasil input.nik { font-size: 1.5rem; min-height: 3.8rem; }
